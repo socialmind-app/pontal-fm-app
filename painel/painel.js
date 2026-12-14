@@ -341,7 +341,7 @@
       var cb = "__painel_" + Date.now() + "_" + Math.floor(Math.random() * 1e4);
       var sc = document.createElement("script");
       var t = setTimeout(function () { done(); reject(new Error("timeout")); }, 8000);
-      function done() { delete window[cb]; sc.remove(); clearTimeout(t); }
+      function done() { window[cb] = function () {}; setTimeout(function () { delete window[cb]; }, 60000); sc.remove(); clearTimeout(t); }
       window[cb] = function (d) { done(); resolve(d); };
       sc.onerror = function () { done(); reject(new Error("erro")); };
       sc.src = url + (url.indexOf("?") > -1 ? "&" : "?") + "callback=" + cb;

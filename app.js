@@ -378,7 +378,8 @@
       var cb = "__pontal_cb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
       var script = document.createElement("script");
       var t = setTimeout(function () { done(); reject(new Error("timeout")); }, 8000);
-      function done() { delete window[cb]; script.remove(); clearTimeout(t); }
+      // se a resposta chegar atrasada (depois do tempo limite), é ignorada sem erro
+      function done() { window[cb] = function () {}; setTimeout(function () { delete window[cb]; }, 60000); script.remove(); clearTimeout(t); }
       window[cb] = function (data) { done(); resolve(data); };
       script.onerror = function () { done(); reject(new Error("erro")); };
       script.src = url + (url.indexOf("?") > -1 ? "&" : "?") + "callback=" + cb;
