@@ -478,8 +478,8 @@ body::before {
 .np-head-text strong { font-size: 14px; }
 .np-art-wrap { position: relative; margin: 28px auto 0; width: 100%; max-width: 360px; }
 .np-art {
-  display: block; width: 100%; height: auto; aspect-ratio: 1;
-  border-radius: 14px;
+  display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover;
+  border-radius: 14px; background: #0b1330;
   box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
   transition: transform .4s var(--ease);
   transform: scale(.94);

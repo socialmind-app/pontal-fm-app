@@ -363,6 +363,7 @@
   function parseSong(raw) {
     if (!raw) return null;
     var s = String(raw).replace(/(\.(mp3|mpeg|mpga|aac|m4a|wav|ogg|flac|wma))+$/i, "")
+      .replace(/([A-Za-z])_(T|S|LL|RE|VE|D|M)\b/gi, "$1'$2")   // DON_T → DON'T
       .replace(/_/g, " ").replace(/\s+/g, " ").trim();
     if (!s || s.toUpperCase() === C.nome.toUpperCase()) return null;
     if (C.ignorarMetadados && C.ignorarMetadados.test(s)) return null;
@@ -374,7 +375,7 @@
   }
   function jsonp(url) {
     return new Promise(function (resolve, reject) {
-      var cb = "__pontal_meta_" + Date.now();
+      var cb = "__pontal_cb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
       var script = document.createElement("script");
       var t = setTimeout(function () { done(); reject(new Error("timeout")); }, 8000);
       function done() { delete window[cb]; script.remove(); clearTimeout(t); }
@@ -390,17 +391,120 @@
     jsonp(C.metadados).then(function (data) {
       metaFails = 0;
       var next = parseSong(data && data.songtitle);
-      if (JSON.stringify(next) !== JSON.stringify(song)) { song = next; renderNow(); }
+      if (JSON.stringify(next) !== JSON.stringify(song)) {
+        song = next; capa = null; renderNow();
+        if (song) {
+          var pedido = song;
+          buscarCapa(song).then(function (c) { if (song === pedido && c) { capa = c; renderNow(); } });
+        }
+      }
     }).catch(function () { metaFails++; }).then(function () {
       metaTimer = setTimeout(pollMeta, wantPlay ? 12000 : 30000);
     });
   }
 
+  // ===================================================================
+  //  CAPA DO DISCO da música tocando (catálogo público do iTunes)
+  //  Só aceita o resultado se o artista E a música batem com o que a
+  //  rádio mandou; senão fica a logo. Também corrige o nome exibido
+  //  quando o arquivo da rádio vem sem o traço (ex.: "D'ARBYWISHING WELL").
+  // ===================================================================
+  var LOGO_CAPA = "assets/icon-512.png";
+  var capa = null;
+  var CAPA_KEY = "pontal-capas";
+  var capaCache = (function () { try { return JSON.parse(localStorage.getItem(CAPA_KEY) || "{}"); } catch (e) { return {}; } })();
+  function normTxt(s) {
+    return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .replace(/\(.*?\)|\[.*?\]/g, "").replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
+  }
+  function limpaFaixa(t) {
+    return String(t || "")
+      .replace(/\s*[\(\[][^)\]]*(remaster|version|vers[aã]o|edit|mono|stereo|ao vivo|live)[^)\]]*[\)\]]/ig, "")
+      .replace(/\s+-\s+.*(remaster|version|vers[aã]o|edit|mono|stereo).*$/i, "").trim();
+  }
+  function confere(r, alvo) {
+    var t = normTxt(limpaFaixa(r.trackName));
+    var a = normTxt(String(r.artistName || "").split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b|\be\b)\s*/i)[0]);
+    return t.length >= 3 && a.length >= 2 && alvo.indexOf(t) > -1 && alvo.indexOf(a) > -1;
+  }
+  function consultasCapa(sg) {
+    var base = (sg.artist ? sg.artist + " " + sg.title : sg.title).replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\s+/g, " ").trim();
+    var w = base.split(" ");
+    var q = [{ termo: base }];
+    // nome grudado (sem traço): busca pelo começo (o artista) e pelo fim (a música)
+    if (!sg.artist && w.length >= 3) {
+      q.push({ termo: w.slice(0, 2).join(" "), porArtista: true });
+      q.push({ termo: w.slice(-3).join(" ") });
+    }
+    return q;
+  }
+  // tira do fim do texto n letras/números (para separar o artista do nome grudado)
+  function semFinal(s, n) {
+    var k = s.length, c = 0;
+    while (k > 0 && c < n) { k--; if (normTxt(s[k])) c++; }
+    return s.slice(0, k).replace(/[\s\-–—]+$/, "").trim();
+  }
+  function buscarCapa(sg) {
+    var alvo = normTxt(sg.artist + " " + sg.title);
+    if (!alvo || alvo.length < 5) return Promise.resolve(null);
+    if (Object.prototype.hasOwnProperty.call(capaCache, alvo)) return Promise.resolve(capaCache[alvo]);
+    var qs = consultasCapa(sg), i = 0, falhou = false;
+    function prox() {
+      if (i >= qs.length) return null;
+      var q = qs[i++];
+      var url = "https://itunes.apple.com/search?media=music&entity=song&country=BR&limit=" + (q.porArtista ? 100 : 25) + "&term=" + encodeURIComponent(q.termo);
+      return jsonp(url).then(function (d) { return (d && d.results) || []; }, function () { falhou = true; return []; })
+        .then(function (res) {
+          var img = function (r) { return r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/600x600bb."); };
+          var r = res.filter(function (x) { return x.artworkUrl100 && confere(x, alvo); })[0];
+          if (r) {
+            var vistos = {};
+            var artista = String(r.artistName).split(/\s+&\s+/).filter(function (p) { var k = normTxt(p); if (vistos[k]) return false; vistos[k] = 1; return true; }).join(" & ");
+            return { img: img(r), artist: artista, title: limpaFaixa(r.trackName) };
+          }
+          // nome grudado: a música encontrada pelo artista tem que bater com o FINAL do texto da rádio.
+          // O artista mostrado é o que a rádio mandou (o cantor pode ter mudado de nome no iTunes).
+          if (q.porArtista) {
+            r = res.filter(function (x) {
+              var t = normTxt(limpaFaixa(x.trackName));
+              return x.artworkUrl100 && t.length >= 6 && alvo.length > t.length + 3 && alvo.slice(-t.length) === t;
+            })[0];
+            if (r) {
+              var t = normTxt(limpaFaixa(r.trackName));
+              return { img: img(r), artist: semFinal(sg.title, t.length), title: limpaFaixa(r.trackName) };
+            }
+          }
+          return prox();
+        });
+    }
+    return Promise.resolve(prox()).then(function (c) {
+      if (c || !falhou) {
+        capaCache[alvo] = c;
+        var ks = Object.keys(capaCache); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(function (k) { delete capaCache[k]; });
+        try { localStorage.setItem(CAPA_KEY, JSON.stringify(capaCache)); } catch (e) { /* cheio */ }
+      }
+      return c;
+    });
+  }
+  function mostrarArte(src) {
+    var wrap = document.querySelector(".np-art-wrap");
+    if (wrap) wrap.classList.toggle("is-cover", src !== LOGO_CAPA);
+    $$("#miniOpen img, .np-art").forEach(function (im) {
+      if (im.getAttribute("src") === src) return;
+      im.onerror = function () { im.onerror = null; im.src = LOGO_CAPA; if (wrap) wrap.classList.remove("is-cover"); };
+      im.src = src;
+    });
+  }
+
   function renderNow() {
     var title, artist;
+    var temCapa = mode !== "ad" && song && capa;
     if (mode === "ad") {
       title = "Mensagem do patrocinador";
       artist = K.audioAnuncio.anunciante;
+    } else if (temCapa) {
+      title = capa.title;
+      artist = capa.artist;
     } else if (song) {
       title = song.title;
       artist = song.artist || C.nome;
@@ -412,6 +516,7 @@
     $("npArtist").textContent = artist;
     $("miniTitle").textContent = title;
     $("miniSub").textContent = mode === "ad" ? "Anúncio" : (song ? artist + " · Ao vivo" : "Ao vivo · " + C.slogan);
+    mostrarArte(temCapa ? capa.img : LOGO_CAPA);
 
     var prog = $("npProgram");
     prog.innerHTML = "";
@@ -434,7 +539,7 @@
       navigator.mediaSession.metadata = new MediaMetadata({
         title: title, artist: artist,
         album: currentProgram ? currentProgram.programa + " · " + C.nome : C.nome,
-        artwork: [
+        artwork: temCapa ? [{ src: capa.img, sizes: "600x600", type: "image/jpeg" }] : [
           { src: "assets/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "assets/icon-512.png", sizes: "512x512", type: "image/png" }
         ]
