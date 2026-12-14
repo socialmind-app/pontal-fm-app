@@ -87,6 +87,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .tag-demo { background: rgba(251, 179, 21, .15); color: var(--warning); }
 .tag-real { background: rgba(10, 172, 35, .16); color: #53c556; }
+.tag-man { background: rgba(51, 140, 237, .16); color: #7fb6f5; font-size: 10px; font-weight: 800; letter-spacing: .06em; padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
+.empty-state { display: flex; gap: 12px; align-items: flex-start; padding: 18px; border: 1px dashed rgba(255,255,255,.14); border-radius: 12px; color: var(--text-2); line-height: 1.55; font-size: 13.5px; }
+.empty-state .i { flex: none; width: 20px; height: 20px; color: var(--text-3, var(--text-2)); margin-top: 1px; }
+.row-status { display: inline-flex; gap: 8px; align-items: center; }
+.row-status select, .camp-edit select { background: var(--surface-2, #16203f); color: var(--text); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12.5px; }
+.camp-edit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; font-size: 13px; color: var(--text-2); }
+.camp-edit input { background: var(--surface-2, #16203f); color: var(--text); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 5px 8px; font: inherit; }
 
 /* ---------- grade de cartões ---------- */
 .page { display: none; }
@@ -186,6 +193,18 @@ tr:last-child td { border-bottom: 0; }
 .item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .item:last-child { border-bottom: 0; }
 .item .swatch { width: 40px; height: 40px; border-radius: 10px; flex: none; }
+.thumb-edit { width: 64px; height: 40px; border-radius: 8px; flex: none; overflow: hidden; display: grid; place-items: center; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); color: var(--text-2); padding: 0; position: relative; }
+.thumb-edit img { width: 100%; height: 100%; object-fit: cover; }
+.thumb-edit .i { width: 18px; height: 18px; }
+.thumb-edit:hover, .thumb-edit:focus-visible { outline: 2px solid #338ced; outline-offset: 1px; }
+.img-field { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.img-prev { width: 160px; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; display: grid; place-items: center; flex: none;
+  background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.18); color: var(--text-2); font-size: 12px; }
+.img-prev img { width: 100%; height: 100%; object-fit: cover; }
+.img-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.img-actions .btn { display: inline-flex; gap: 6px; align-items: center; }
+.sub.hint { font-size: 12px; margin: 8px 0 0; }
 .item .it-main { flex: 1; min-width: 0; }
 .item .it-main strong { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item .it-main small { color: var(--text-2); font-size: 12px; }

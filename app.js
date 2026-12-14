@@ -452,8 +452,9 @@
     wrap.innerHTML = ""; dots.innerHTML = "";
     var list = (K.banners || []).filter(function (b) { return b.ativo; });
     list.forEach(function (b, i) {
-      var a = el("a", "banner");
+      var a = el("a", "banner" + (b.imagem ? " has-img" : ""));
       a.style.background = "linear-gradient(135deg," + b.cores[0] + "," + b.cores[1] + ")";
+      if (b.imagem) a.appendChild(coverImg(b.imagem, "banner-img"));
       if (b.link === "anuncie") {
         a.href = whatsLink("Olá! Quero anunciar na Pontal FM.");
       } else if (b.link) {
@@ -478,6 +479,7 @@
       dots.appendChild(el("span", i === 0 ? "on" : ""));
       track("banner_exibicao", { id: b.id });
     });
+    dots.hidden = list.length < 2;
     // pontos + rolagem automática
     var idx = 0;
     wrap.addEventListener("scroll", function () {
@@ -496,8 +498,9 @@
   function offerCard(o) {
     var b = el("button", "offer");
     b.type = "button";
-    var top = el("div", "offer-top");
-    top.style.background = "linear-gradient(135deg," + o.cor + ", rgba(0,0,0,.25))";
+    var top = el("div", "offer-top" + (o.imagem ? " has-img" : ""));
+    top.style.background = "linear-gradient(135deg," + (o.cor || "#338ced") + ", rgba(0,0,0,.25))";
+    if (o.imagem) top.appendChild(coverImg(o.imagem, "offer-img"));
     top.appendChild(el("span", "cat", o.categoria));
     top.appendChild(el("span", "off", o.desconto));
     var bd = el("div", "offer-body");
@@ -517,12 +520,14 @@
     var home = $("ofertasHome"), all = $("ofertasAll");
     home.innerHTML = ""; all.innerHTML = "";
     list.forEach(function (o) { home.appendChild(offerCard(o)); all.appendChild(offerCard(o)); });
+    home.closest(".block").hidden = !list.length;
+    if (!list.length) all.appendChild(emptyBox("tag", "As ofertas exclusivas para ouvintes da Pontal aparecem aqui em breve. Fique ligado!"));
   }
 
   function renderRaffle() {
     var s = K.sorteio;
     var box = $("raffle");
-    if (!s || !s.ativo) { box.hidden = true; $("sorteioQuickTxt").textContent = "Fique ligado"; return; }
+    if (!s || !s.ativo || !s.titulo) { box.hidden = true; $("sorteioQuickTxt").textContent = "Em breve · fique ligado"; return; }
     box.hidden = false;
     $("raffleTitle").textContent = s.titulo;
     $("raffleDesc").textContent = s.descricao;
@@ -761,11 +766,20 @@
     String(text || "").split(/\n{2,}/).forEach(function (p) { if (p.trim()) box.appendChild(el("p", null, p.trim())); });
   }
 
+  // imagem de capa (banner, oferta, notícia). Se não carregar, some e fica a cor.
+  function coverImg(src, cls) {
+    var img = document.createElement("img");
+    img.className = cls; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+    img.onerror = function () { img.remove(); };
+    img.src = src;
+    return img;
+  }
   function newsCard(n) {
     var a = el("a", "news cat-" + slug(n.categoria));
     a.href = "#/noticia/" + n.id;
     var cover = el("div", "news-cover");
     cover.appendChild(icon(CAT_ICON[slug(n.categoria)] || "radio"));
+    if (n.imagem) cover.appendChild(coverImg(n.imagem, "cover-img"));
     var body = el("div", "news-body");
     var meta = el("span", "meta", n.categoria + " · " + n.data);
     var t = exTag(n); if (t) meta.appendChild(t);
@@ -775,13 +789,80 @@
     a.appendChild(cover); a.appendChild(body);
     return a;
   }
+  // ---- notícias automáticas (o robô atualiza dados/noticias.json a cada 30 min) ----
+  var AUTO = null, filtroNews = "todas";
+  var AREAS = [["todas", "Todas"], ["regiao", "Região"], ["es", "Espírito Santo"], ["brasil", "Brasil"]];
+  var AREA_NOME = { regiao: "Região", es: "ES", brasil: "Brasil" };
+  function carregarNoticiasAuto() {
+    fetch("dados/noticias.json", { cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.noticias && d.noticias.length) { AUTO = d; renderNews(); } })
+      .catch(function () { /* sem internet: fica só com as da Pontal */ });
+  }
+  function haQuanto(iso) {
+    var min = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (min < 1) return "agora";
+    if (min < 60) return "há " + min + " min";
+    var hr = Math.round(min / 60);
+    if (hr < 24) return "há " + hr + " h";
+    if (hr < 48) return "ontem";
+    return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  }
+  function autoCard(n) {
+    var a = el("a", "news news-auto area-" + n.area);
+    a.href = n.link; a.target = "_blank"; a.rel = "noopener";
+    var cover = el("div", "news-cover");
+    cover.appendChild(icon(n.area === "regiao" ? "pin" : "news"));
+    if (n.imagem) {
+      var img = document.createElement("img");
+      img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer"; img.decoding = "async";
+      img.onerror = function () { img.remove(); };
+      img.src = n.imagem;
+      cover.appendChild(img);
+    }
+    var body = el("div", "news-body");
+    var meta = el("span", "meta", n.fonte + " · " + haQuanto(n.data));
+    if (n.area === "regiao") meta.appendChild(el("span", "tag-area", "Região"));
+    body.appendChild(meta);
+    body.appendChild(el("strong", null, n.titulo));
+    if (n.resumo) body.appendChild(el("p", null, n.resumo));
+    var go = el("span", "news-src", "Ler no " + n.fonte);
+    go.appendChild(icon("external"));
+    body.appendChild(go);
+    a.appendChild(cover); a.appendChild(body);
+    a.addEventListener("click", function () { track("noticia_externa", { fonte: n.fonte }); });
+    return a;
+  }
   function renderNews() {
     var list = K.noticias || [];
+    var auto = AUTO ? AUTO.noticias : [];
     var home = $("newsHome"), all = $("newsAll");
     home.innerHTML = ""; all.innerHTML = "";
-    list.slice(0, 4).forEach(function (n) { home.appendChild(newsCard(n)); });
+    // início: até 2 da Pontal + automáticas (região primeiro) até completar 4
+    var destaque = auto.filter(function (n) { return n.area === "regiao"; }).concat(auto.filter(function (n) { return n.area !== "regiao"; }));
+    list.slice(0, 2).forEach(function (n) { home.appendChild(newsCard(n)); });
+    destaque.slice(0, 4 - Math.min(2, list.length)).forEach(function (n) { home.appendChild(autoCard(n)); });
+    home.closest(".block").hidden = !home.children.length;
     list.forEach(function (n) { all.appendChild(newsCard(n)); });
-    if (!list.length) all.appendChild(emptyBox("news", "Nenhuma notícia publicada ainda."));
+    if (!list.length) all.appendChild(emptyBox("news", "Nenhuma notícia da Pontal publicada ainda."));
+
+    var blk = $("autoBlock");
+    blk.hidden = !auto.length;
+    if (!auto.length) return;
+    var chips = $("newsChips"); chips.innerHTML = "";
+    AREAS.forEach(function (a) {
+      var qtd = a[0] === "todas" ? auto.length : auto.filter(function (n) { return n.area === a[0]; }).length;
+      if (!qtd) return;
+      var b = el("button", null, a[1]); b.type = "button"; b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(filtroNews === a[0]));
+      b.addEventListener("click", function () { filtroNews = a[0]; renderNews(); });
+      chips.appendChild(b);
+    });
+    var box = $("newsAuto"); box.innerHTML = "";
+    auto.filter(function (n) { return filtroNews === "todas" || n.area === filtroNews; })
+      .forEach(function (n) { box.appendChild(autoCard(n)); });
+    $("autoNote").textContent = "Manchetes de " + (AUTO.fontes || []).join(", ") + ". Atualizadas sozinhas " + haQuanto(AUTO.atualizado) +
+      ". Ao tocar, a matéria completa abre no site de origem.";
   }
   function renderArticle(id) {
     var n = (K.noticias || []).filter(function (x) { return x.id === id; })[0];
@@ -790,6 +871,7 @@
     if (!n) { box.appendChild(emptyBox("news", "Notícia não encontrada.")); return; }
     var cover = el("div", "art-cover cat-" + slug(n.categoria));
     cover.appendChild(icon(CAT_ICON[slug(n.categoria)] || "radio"));
+    if (n.imagem) cover.appendChild(coverImg(n.imagem, "cover-img"));
     box.appendChild(cover);
     var meta = el("p", "meta", n.categoria + " · " + n.data);
     var t = exTag(n); if (t) meta.appendChild(t);
@@ -888,7 +970,12 @@
     home.innerHTML = ""; all.innerHTML = "";
     list.slice(0, 2).forEach(function (r) { home.appendChild(noteCard(r)); });
     list.forEach(function (r) { all.appendChild(noteCard(r)); });
-    if (!list.length) { all.appendChild(emptyBox("message", "Seja o primeiro a deixar um recado!")); }
+    if (!list.length) {
+      all.appendChild(emptyBox("message", "Seja o primeiro a deixar um recado!"));
+      var a = el("a", "note"); a.href = "#/recados"; a.style.display = "block"; a.style.textDecoration = "none";
+      a.appendChild(el("p", null, "Mande um alô para quem você gosta. Os recados escolhidos aparecem aqui e podem ir ao ar!"));
+      home.appendChild(a);
+    }
   }
   $("recadoForm").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -924,11 +1011,13 @@
     home.innerHTML = ""; all.innerHTML = "";
     list.slice(0, 2).forEach(function (ev) { home.appendChild(eventCard(ev)); });
     list.forEach(function (ev) { all.appendChild(eventCard(ev)); });
-    if (!list.length) all.appendChild(emptyBox("star", "Nenhum evento agendado no momento."));
+    home.closest(".block").hidden = !list.length;
+    if (!list.length) all.appendChild(emptyBox("star", "Nenhum evento agendado no momento. Acompanhe a Pontal no Instagram para não perder nada!", "Ver no Instagram", C.instagram));
   }
 
   function renderTeam() {
     var box = $("team"); box.innerHTML = "";
+    if (!(K.equipe || []).length) box.appendChild(emptyBox("users", "Em breve você conhece aqui as vozes da Pontal FM."));
     (K.equipe || []).forEach(function (m) {
       var c = el("article", "member");
       var av = el("div", "avatar");
@@ -1013,6 +1102,8 @@
   renderTeam();
   renderAbout();
   renderPlans();
+  carregarNoticiasAuto();
+  setInterval(carregarNoticiasAuto, 15 * 60000);
   renderDayChips();
   renderPrograms();
   renderBanners();

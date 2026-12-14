@@ -169,8 +169,15 @@
 
       <!-- NOTÍCIAS -->
       <section class="view" data-view="noticias" aria-label="Notícias">
-        <header class="page-head"><h1>Notícias</h1><p>O que está acontecendo na Pontal e em Linhares</p></header>
+        <header class="page-head"><h1>Notícias</h1><p>O que está acontecendo na Pontal, em Linhares, no Espírito Santo e no Brasil</p></header>
+        <div class="block-head"><h2>Da Pontal</h2></div>
         <div class="news-grid news-grid-lg" id="newsAll"></div>
+        <section class="block" id="autoBlock" hidden>
+          <div class="block-head"><h2>Notícias do ES e do Brasil</h2></div>
+          <div class="chips" id="newsChips" role="tablist" aria-label="Filtrar notícias"></div>
+          <div class="news-grid news-grid-lg" id="newsAuto"></div>
+          <p class="auto-note" id="autoNote"></p>
+        </section>
       </section>
 
       <!-- NOTÍCIA (leitura) -->

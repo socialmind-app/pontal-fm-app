@@ -40,7 +40,8 @@
     return svg;
   }
   function tag(kind) {
-    return h("span", { class: kind === "real" ? "tag-real" : "tag-demo", text: kind === "real" ? "AO VIVO" : "EXEMPLO" });
+    var m = { real: ["tag-real", "AO VIVO"], hist: ["tag-real", "REAL"], manual: ["tag-man", "VOCÊS PREENCHEM"], db: ["tag-demo", "AGUARDA BANCO"] }[kind] || ["tag-demo", String(kind).toUpperCase()];
+    return h("span", { class: m[0], text: m[1] });
   }
   var toastTimer;
   function toast(msg) {
@@ -245,7 +246,7 @@
     var foot = h("div", { class: "k-foot" });
     if (o.foot) foot.appendChild(typeof o.foot === "string" ? document.createTextNode(o.foot) : o.foot);
     var c = h("section", { class: "card kpi span-3" }, [
-      h("div", { class: "k-label" }, [h("span", { text: o.label }), tag(o.kind)]), val, foot
+      h("div", { class: "k-label" }, [h("span", { text: o.label }), o.kind ? tag(o.kind) : null]), val, foot
     ]);
     return { el: c, val: val, foot: foot };
   }
@@ -262,59 +263,71 @@
   }
 
   // ===================================================================
-  //  DADOS DE EXEMPLO (até ligar o banco de dados)
+  //  HISTÓRICO REAL DE AUDIÊNCIA
+  //  Vem de dois lugares: dados/audiencia.json (um robô no GitHub anota
+  //  quantos ouvintes há a cada ~30 min, 24h por dia) + as leituras feitas
+  //  enquanto este painel está aberto.
   // ===================================================================
-  var R = rng(42);
   var programas = (C.programacao.todos || []).map(function (p) { return p.programa; });
-  var shape = [8, 6, 5, 4, 4, 6, 14, 26, 31, 28, 27, 34, 38, 33, 29, 27, 30, 36, 39, 33, 25, 21, 16, 11];
-  var DEMO = {
-    porHora: shape.map(function (v) { return Math.round(v * 1.6 + R() * 4); }),
-    mesesLabels: (function () { var m = new Date().getMonth(); var out = []; for (var i = 11; i >= 0; i--) out.push(MESES[(m - i + 12) % 12]); return out; })(),
-    unicosMes: [212, 238, 251, 274, 301, 322, 349, 371, 402, 436, 468, 526],
-    cadastrosMes: [18, 24, 21, 30, 35, 29, 41, 44, 52, 58, 63, 86],
-    receitaMes: [3200, 3200, 3900, 4100, 4100, 4800, 5200, 5200, 5900, 6400, 6900, 7450],
-    retornoSemana: [34, 36, 35, 38, 39, 37, 40, 41, 43, 42, 44, 42],
-    cidades: [
-      { name: "Linhares", value: 812 }, { name: "Sooretama", value: 143 }, { name: "Rio Bananal", value: 97 },
-      { name: "Aracruz", value: 74 }, { name: "São Mateus", value: 61 }, { name: "Colatina", value: 48 },
-      { name: "Jaguaré", value: 31 }, { name: "Vitória", value: 27 }, { name: "Outras", value: 55 }
-    ],
-    dispositivos: [{ name: "Android", value: 64 }, { name: "iPhone", value: 21 }, { name: "Computador", value: 15 }]
-  };
-  var progVals = { "Forró Pontal": 41, "Pontal Sampaxé": 37, "Pontal Musical": 33, "Serestão da Pontal": 30, "Pontal Gospel Manhã": 26,
-    "Pontal Gospel Noite": 22, "Pontal Hits": 18, "Pontal Flash Back": 12, "Pontal Madrugada Rock": 7, "Domingão Sertanejo": 6 };
-  DEMO.programas = programas.map(function (p) { return { name: p, value: progVals[p] || Math.round(10 + R() * 20) }; })
-    .sort(function (a, b) { return b.value - a.value; });
-  DEMO.locutores = DEMO.programas.slice(0, 6).map(function (p, i) {
-    return { name: "Locutor(a) " + String.fromCharCode(65 + i) + " · " + p.name, value: Math.round(p.value * (1.1 + R() * .3) * 10) / 10 };
-  });
   var dias = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
   var horas = []; for (var hh = 0; hh < 24; hh++) horas.push(hh + "h");
-  DEMO.heat = dias.map(function (d, di) {
-    return shape.map(function (v) { return Math.round(v * (di >= 5 ? .8 : 1) * (di === 4 ? 1.15 : 1) * (0.85 + R() * .3)); });
-  });
-
-  var nomes = ["Maria Aparecida", "José Carlos", "Ana Paula", "João Batista", "Francisca Souza", "Antônio Pereira", "Juliana Lima",
-    "Marcos Vinícius", "Patrícia Rocha", "Luiz Fernando", "Sandra Regina", "Carlos Eduardo", "Rosângela Alves", "Paulo Henrique",
-    "Cláudia Martins", "Rafael Santos", "Simone Ribeiro", "Diego Ferreira", "Eliane Costa", "Wesley Oliveira"];
-  var cidadesLista = ["Linhares", "Linhares", "Linhares", "Sooretama", "Rio Bananal", "Aracruz", "São Mateus", "Linhares"];
-  DEMO.cadastros = nomes.slice(0, 8).map(function (n, i) {
-    var d = new Date(Date.now() - i * 86400000 * (0.6 + R()));
-    return { nome: n, cidade: cidadesLista[i % cidadesLista.length], data: d.toLocaleDateString("pt-BR"), origem: i % 3 ? "App" : "Sorteio" };
-  });
-  DEMO.participantes = nomes.map(function (n, i) { return { nome: n, cidade: cidadesLista[(i * 3) % cidadesLista.length] }; });
-
-  DEMO.anunciantes = [
-    { empresa: "Supermercado Bom Preço", plano: "Banner + patrocínio", valor: 1800, venc: "05", status: "pago", imp: 18420, cliques: 612, cupons: 0 },
-    { empresa: "Auto Center Linhares", plano: "Banner + patrocínio", valor: 1500, venc: "10", status: "pago", imp: 15230, cliques: 388, cupons: 0 },
-    { empresa: "Pizzaria Forno a Lenha", plano: "Oferta + spot", valor: 950, venc: "10", status: "pendente", imp: 9870, cliques: 455, cupons: 96 },
-    { empresa: "Ótica Visão Clara", plano: "Oferta", valor: 600, venc: "15", status: "pago", imp: 7340, cliques: 198, cupons: 21 },
-    { empresa: "Studio Bella", plano: "Oferta", valor: 600, venc: "15", status: "atrasado", imp: 6905, cliques: 276, cupons: 38 },
-    { empresa: "Academia Força Total", plano: "Oferta + spot", valor: 1100, venc: "20", status: "pago", imp: 8120, cliques: 301, cupons: 44 },
-    { empresa: "Açougue Boi de Ouro", plano: "Sorteio", valor: 900, venc: "25", status: "pendente", imp: 5410, cliques: 0, cupons: 0 }
-  ];
-  DEMO.anunciantes.forEach(function (a) { a.ctr = a.imp ? a.cliques / a.imp * 100 : 0; });
-
+  var historico = [];
+  var SLOT = 30 * 60000;
+  var fmtParts = new Intl.DateTimeFormat("en-GB", { timeZone: C.fuso || "America/Sao_Paulo", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" });
+  var WD = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+  function partes(t) {
+    var o = {}; fmtParts.formatToParts(new Date(t)).forEach(function (p) { o[p.type] = p.value; });
+    return { h: +o.hour % 24, min: +o.minute, dow: WD[o.weekday], mes: o.year + "-" + o.month, dia: o.year + "-" + o.month + "-" + o.day };
+  }
+  function programaDe(pt) {
+    var hm = String(pt.h).padStart(2, "0") + ":" + String(pt.min).padStart(2, "0");
+    var p = (C.programacao.todos || []).filter(function (x) { return hm >= x.inicio && hm < x.fim; })[0];
+    return p ? p.programa : null;
+  }
+  // média por intervalo de 30 min (as leituras de 10 em 10 s do painel não pesam mais que as do robô)
+  function slots() {
+    var m = {};
+    historico.concat(samples).forEach(function (x) { var k = Math.floor(x.t / SLOT); (m[k] = m[k] || []).push(x.v); });
+    return Object.keys(m).map(function (k) { return { t: +k * SLOT + SLOT / 2, v: media(m[k]) }; })
+      .sort(function (a, b) { return a.t - b.t; });
+  }
+  function media(a) { return a.length ? a.reduce(function (s2, v) { return s2 + v; }, 0) / a.length : 0; }
+  function um(v) { return Math.round(v * 10) / 10; }
+  function analise() {
+    var S = slots(), corte = Date.now() - 30 * 86400000;
+    var rec = S.filter(function (x) { return x.t > corte; });
+    var porHoraL = horas.map(function () { return []; });
+    var heatL = dias.map(function () { return horas.map(function () { return []; }); });
+    var progL = {}, mesL = {}, diasSet = {};
+    rec.forEach(function (x) {
+      var p = partes(x.t);
+      porHoraL[p.h].push(x.v); heatL[p.dow][p.h].push(x.v);
+      var pr = programaDe(p); if (pr) (progL[pr] = progL[pr] || []).push(x.v);
+      diasSet[p.dia] = 1;
+    });
+    S.forEach(function (x) { var p = partes(x.t); (mesL[p.mes] = mesL[p.mes] || []).push(x.v); });
+    var meses = Object.keys(mesL).sort().slice(-12);
+    return {
+      n: rec.length, dias: Object.keys(diasSet).length,
+      desde: S.length ? new Date(S[0].t) : null,
+      mediaGeral: um(media(rec.map(function (x) { return x.v; }))),
+      porHora: porHoraL.map(function (a) { return um(media(a)); }),
+      temHora: porHoraL.map(function (a) { return a.length > 0; }),
+      heat: heatL.map(function (r) { return r.map(function (a) { return um(media(a)); }); }),
+      programas: Object.keys(progL).map(function (k) { return { name: k, value: um(media(progL[k])) }; }).sort(function (a, b) { return b.value - a.value; }),
+      meses: meses.map(function (k) { var pp = k.split("-"); return { label: MESES[+pp[1] - 1] + "/" + pp[0].slice(2), v: um(media(mesL[k])) }; })
+    };
+  }
+  function carregarHistorico() {
+    return fetch("../dados/audiencia.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (d) { historico = (d || []).map(function (x) { return { t: x[0] * 1000, v: x[1] }; }); })
+      .catch(function () { historico = []; });
+  }
+  function semDados(b, msg) {
+    b.appendChild(h("div", { class: "empty-state" }, [icon("clock"), h("p", { text: msg })]));
+  }
+  var MSG_HIST = "Ainda juntando dados. O robô da rádio anota quantas pessoas estão ouvindo a cada 30 minutos, 24 horas por dia. Em 1 ou 2 dias este gráfico começa a aparecer.";
+  var MSG_BANCO = "Ainda sem dados. Este número depende do banco de dados de ouvintes (cadastro pelo app), que é a próxima etapa do projeto.";
   // ===================================================================
   //  DADOS REAIS: servidor Shoutcast da rádio
   // ===================================================================
@@ -398,12 +411,14 @@
       k4.val.textContent = nf.format(live.stats.uniquelisteners);
     });
 
-    var mesIdx = DEMO.unicosMes.length - 1;
-    var cres = (DEMO.unicosMes[mesIdx] / DEMO.unicosMes[mesIdx - 1] - 1) * 100;
-    g.appendChild(kpi({ label: "Usuários cadastrados", kind: "demo", value: nf.format(1284), foot: h("span", null, [h("span", { class: "delta-up", text: "+" + DEMO.cadastrosMes[mesIdx] }), " novos este mês"]) }).el);
-    g.appendChild(kpi({ label: "Taxa de retorno (7 dias)", kind: "demo", value: "42%", foot: "Ouvintes que voltaram na semana" }).el);
-    g.appendChild(kpi({ label: "Crescimento mensal", kind: "demo", value: "+" + pct(cres), foot: "Ouvintes únicos no mês" }).el);
-    g.appendChild(kpi({ label: "Receita do mês", kind: "demo", value: money.format(DEMO.receitaMes[mesIdx]), foot: delta((DEMO.receitaMes[mesIdx] / DEMO.receitaMes[mesIdx - 1] - 1) * 100) }).el);
+    var A = analise();
+    var temHist = A.n >= 6;
+    var pico = A.porHora.indexOf(Math.max.apply(null, A.porHora));
+    var cres = A.meses.length >= 2 && A.meses[A.meses.length - 2].v ? (A.meses[A.meses.length - 1].v / A.meses[A.meses.length - 2].v - 1) * 100 : null;
+    g.appendChild(kpi({ label: "Média de ouvintes", kind: "hist", value: temHist ? nf.format(A.mediaGeral) : "—", foot: temHist ? "Últimos 30 dias · " + A.dias + (A.dias === 1 ? " dia" : " dias") + " de dados" : "Juntando dados…" }).el);
+    g.appendChild(kpi({ label: "Horário de pico", kind: "hist", value: temHist ? pico + "h às " + (pico + 1) + "h" : "—", foot: temHist ? nf.format(A.porHora[pico]) + " ouvintes em média" : "Juntando dados…" }).el);
+    g.appendChild(kpi({ label: "Programa mais ouvido", kind: "hist", value: temHist && A.programas[0] ? A.programas[0].name : "—", foot: temHist && A.programas[0] ? nf.format(A.programas[0].value) + " ouvintes em média" : "Juntando dados…" }).el);
+    g.appendChild(kpi({ label: "Crescimento mensal", kind: "hist", value: cres == null ? "—" : (cres >= 0 ? "+" : "") + pct(cres), foot: cres == null ? "Aparece a partir do 2º mês" : "Média de ouvintes vs. mês anterior" }).el);
 
     var liveCard = card({
       title: "Ouvintes simultâneos", desc: "Atualiza a cada 10 segundos enquanto o painel está aberto · últimas 2 horas", kind: "real", span: 8,
@@ -424,131 +439,162 @@
     liveHooks.push(drawLive);
     g.appendChild(liveCard.el);
 
-    var peak = DEMO.porHora.indexOf(Math.max.apply(null, DEMO.porHora));
     g.appendChild(card({
-      title: "Horário de maior audiência", desc: "Pico médio às " + peak + "h", kind: "demo", span: 4,
+      title: "Horários de maior audiência", desc: "Média de ouvintes nos últimos 30 dias", kind: "hist", span: 4,
       render: function (b) {
-        var top = DEMO.porHora.map(function (v, i) { return { name: i + "h às " + (i + 1) + "h", value: v }; })
-          .sort(function (a, c) { return c.value - a.value; }).slice(0, 5);
-        hbars(b, top, function (v) { return v + " ouvintes"; });
+        if (!temHist) return semDados(b, MSG_HIST);
+        var top = A.porHora.map(function (v, i) { return { name: i + "h às " + (i + 1) + "h", value: v, ok: A.temHora[i] }; })
+          .filter(function (x) { return x.ok; }).sort(function (a, c) { return c.value - a.value; }).slice(0, 5);
+        hbars(b, top, function (v) { return nf.format(v) + " ouvintes"; });
       }
     }).el);
 
     g.appendChild(card({
-      title: "Audiência média por horário", desc: "Ouvintes simultâneos em média, por hora do dia", kind: "demo", span: 12,
+      title: "Audiência média por horário", desc: "Ouvintes simultâneos em média, por hora do dia · últimos 30 dias", kind: "hist", span: 12,
       render: function (b) {
-        barChart(b, { values: DEMO.porHora, labels: horas, highlight: peak, maxTicks: 12, fmtV: function (v) { return v + " ouvintes"; },
+        if (!temHist) return semDados(b, MSG_HIST);
+        barChart(b, { values: A.porHora, labels: horas, highlight: pico, maxTicks: 12, fmtV: function (v) { return nf.format(v) + " ouvintes"; },
           tipLabels: horas.map(function (x, i) { return i + "h às " + (i + 1) + "h"; }), aria: "Audiência média por horário" });
       },
-      table: function () { return table([{ key: "h", label: "Hora" }, { key: "v", label: "Ouvintes", num: true }], DEMO.porHora.map(function (v, i) { return { h: i + "h", v: v }; })); }
+      table: function () { return table([{ key: "h", label: "Hora" }, { key: "v", label: "Ouvintes", num: true }], A.porHora.map(function (v, i) { return { h: i + "h", v: A.temHora[i] ? v : "—" }; })); }
     }).el);
 
     g.appendChild(card({
-      title: "Crescimento mensal", desc: "Ouvintes únicos por mês", kind: "demo", span: 6,
-      render: function (b) { lineChart(b, { values: DEMO.unicosMes, labels: DEMO.mesesLabels, maxTicks: 12, fmtV: function (v) { return nf.format(v) + " ouvintes"; } }); },
-      table: function () { return table([{ key: "m", label: "Mês" }, { key: "v", label: "Ouvintes únicos", num: true }], DEMO.unicosMes.map(function (v, i) { return { m: DEMO.mesesLabels[i], v: v }; })); }
+      title: "Crescimento mensal", desc: "Média de ouvintes simultâneos por mês", kind: "hist", span: 6,
+      render: function (b) {
+        if (A.meses.length < 2) return semDados(b, "O gráfico de crescimento aparece a partir do segundo mês de dados" + (A.desde ? " (dados desde " + A.desde.toLocaleDateString("pt-BR") + ")." : "."));
+        lineChart(b, { values: A.meses.map(function (m) { return m.v; }), labels: A.meses.map(function (m) { return m.label; }), maxTicks: 12, fmtV: function (v) { return nf.format(v) + " ouvintes"; } });
+      },
+      table: function () { return table([{ key: "m", label: "Mês" }, { key: "v", label: "Média de ouvintes", num: true }], A.meses.map(function (m) { return { m: m.label, v: m.v }; })); }
     }).el);
     g.appendChild(card({
-      title: "Programas mais ouvidos", desc: "Média de ouvintes simultâneos no programa", kind: "demo", span: 6,
-      render: function (b) { hbars(b, DEMO.programas.slice(0, 6), function (v) { return v + " ouvintes"; }); }
+      title: "Programas mais ouvidos", desc: "Média de ouvintes simultâneos durante o programa", kind: "hist", span: 6,
+      render: function (b) { if (!temHist) return semDados(b, MSG_HIST); hbars(b, A.programas.slice(0, 6), function (v) { return nf.format(v) + " ouvintes"; }); }
     }).el);
   };
 
   // ---------- AUDIÊNCIA ----------
   PAGES.audiencia = function (g) {
+    var A = analise();
+    var temHist = A.n >= 6;
     g.appendChild(card({
-      title: "Mapa de audiência da semana", desc: "Cada quadrado é uma hora; quanto mais claro, mais ouvintes", kind: "demo", span: 12,
-      render: function (b) { heatmap(b, dias, horas, DEMO.heat, function (v) { return v + " ouvintes em média"; }); },
+      title: "Mapa de audiência da semana", desc: "Cada quadrado é uma hora; quanto mais claro, mais ouvintes · últimos 30 dias", kind: "hist", span: 12,
+      render: function (b) { if (!temHist) return semDados(b, MSG_HIST); heatmap(b, dias, horas, A.heat, function (v) { return nf.format(v) + " ouvintes em média"; }); },
       table: function () {
         var cols = [{ key: "d", label: "Dia" }].concat(horas.map(function (x, i) { return { key: "h" + i, label: x, num: true }; }));
-        return table(cols, dias.map(function (d, di) { var r = { d: d }; DEMO.heat[di].forEach(function (v, i) { r["h" + i] = v; }); return r; }));
+        return table(cols, dias.map(function (d, di) { var r = { d: d }; A.heat[di].forEach(function (v, i) { r["h" + i] = v; }); return r; }));
       }
     }).el);
     g.appendChild(card({
-      title: "Programas mais ouvidos", desc: "Média de ouvintes simultâneos", kind: "demo", span: 6,
-      render: function (b) { hbars(b, DEMO.programas, function (v) { return v + " ouvintes"; }); }
+      title: "Programas mais ouvidos", desc: "Média de ouvintes simultâneos", kind: "hist", span: 6,
+      render: function (b) { if (!temHist) return semDados(b, MSG_HIST); hbars(b, A.programas, function (v) { return nf.format(v) + " ouvintes"; }); }
     }).el);
     g.appendChild(card({
-      title: "Locutores mais populares", desc: "Média de ouvintes durante o programa", kind: "demo", span: 6,
-      render: function (b) { hbars(b, DEMO.locutores, function (v) { return nf.format(v) + " ouvintes"; }); }
-    }).el);
-    g.appendChild(card({
-      title: "Cidades dos ouvintes", desc: "Ouvintes únicos no mês por cidade", kind: "demo", span: 6,
-      render: function (b) { hbars(b, DEMO.cidades, function (v) { return nf.format(v); }); }
-    }).el);
-    g.appendChild(card({
-      title: "Tempo médio de escuta por programa", kind: "demo", span: 6,
+      title: "Locutores mais populares", desc: "Média de ouvintes durante o programa de cada locutor", kind: "hist", span: 6,
       render: function (b) {
-        b.appendChild(table([{ key: "p", label: "Programa" }, { key: "t", label: "Tempo médio", num: true }, { key: "o", label: "Ouvintes", num: true }],
-          DEMO.programas.slice(0, 7).map(function (p, i) { return { p: p.name, t: (38 - i * 3) + " min", o: p.value }; })));
+        var eq = (K.equipe || []).filter(function (m) { return m.programa; });
+        if (!eq.length) return semDados(b, "Cadastre a equipe em “Conteúdo do site”, com o programa de cada locutor, para ver este ranking.");
+        if (!temHist) return semDados(b, MSG_HIST);
+        var vals = {}; A.programas.forEach(function (p) { vals[p.name] = p.value; });
+        var list = eq.filter(function (m) { return vals[m.programa] != null; })
+          .map(function (m) { return { name: m.nome + " · " + m.programa, value: vals[m.programa] }; })
+          .sort(function (a, c) { return c.value - a.value; });
+        if (!list.length) return semDados(b, "Os programas da equipe ainda não têm dados de audiência.");
+        hbars(b, list, function (v) { return nf.format(v) + " ouvintes"; });
+      }
+    }).el);
+    g.appendChild(card({
+      title: "Cidades dos ouvintes", desc: "Ouvintes por cidade", kind: "db", span: 6,
+      render: function (b) { semDados(b, MSG_BANCO); }
+    }).el);
+    g.appendChild(card({
+      title: "De onde vêm estes números", kind: "hist", span: 6,
+      render: function (b) {
+        b.appendChild(table([{ key: "a", label: "Item" }, { key: "b", label: "Valor", num: true }], [
+          { a: "Dados desde", b: A.desde ? A.desde.toLocaleDateString("pt-BR") : "—" },
+          { a: "Dias com dados (últimos 30)", b: nf.format(A.dias) },
+          { a: "Leituras de meia em meia hora", b: nf.format(A.n) },
+          { a: "Fonte", b: "Servidor da rádio" }
+        ]));
       }
     }).el);
   };
 
   // ---------- OUVINTES ----------
   PAGES.ouvintes = function (g) {
-    var n = DEMO.cadastrosMes.length - 1;
-    g.appendChild(kpi({ label: "Cadastrados", kind: "demo", value: nf.format(1284), foot: "Total no app" }).el);
-    g.appendChild(kpi({ label: "Novos cadastros", kind: "demo", value: nf.format(DEMO.cadastrosMes[n]), foot: delta((DEMO.cadastrosMes[n] / DEMO.cadastrosMes[n - 1] - 1) * 100) }).el);
-    g.appendChild(kpi({ label: "Retorno em 7 dias", kind: "demo", value: "42%", foot: "Voltaram a ouvir na semana" }).el);
-    g.appendChild(kpi({ label: "Retorno em 30 dias", kind: "demo", value: "61%", foot: "Voltaram a ouvir no mês" }).el);
+    ["Cadastrados", "Novos cadastros no mês", "Retorno em 7 dias", "Retorno em 30 dias"].forEach(function (l) {
+      g.appendChild(kpi({ label: l, kind: "db", value: "—", foot: "Aguardando o banco de dados" }).el);
+    });
     g.appendChild(card({
-      title: "Novos cadastros por mês", kind: "demo", span: 6,
-      render: function (b) { barChart(b, { values: DEMO.cadastrosMes, labels: DEMO.mesesLabels, highlight: n, fmtV: function (v) { return v + " cadastros"; } }); },
-      table: function () { return table([{ key: "m", label: "Mês" }, { key: "v", label: "Cadastros", num: true }], DEMO.cadastrosMes.map(function (v, i) { return { m: DEMO.mesesLabels[i], v: v }; })); }
-    }).el);
-    g.appendChild(card({
-      title: "Taxa de retorno semanal", desc: "% de ouvintes que voltam em até 7 dias", kind: "demo", span: 6,
-      render: function (b) { lineChart(b, { values: DEMO.retornoSemana, labels: DEMO.mesesLabels, color: "var(--series-3)", fmtY: function (v) { return v + "%"; }, fmtV: function (v) { return v + "%"; } }); },
-      table: function () { return table([{ key: "m", label: "Mês" }, { key: "v", label: "Retorno", num: true, fmt: function (v) { return v + "%"; } }], DEMO.retornoSemana.map(function (v, i) { return { m: DEMO.mesesLabels[i], v: v }; })); }
-    }).el);
-    g.appendChild(card({
-      title: "Últimos cadastros", kind: "demo", span: 8,
+      title: "Como esses números vão funcionar", kind: "db", span: 12,
       render: function (b) {
-        b.appendChild(table([{ key: "nome", label: "Nome" }, { key: "cidade", label: "Cidade" }, { key: "origem", label: "Origem" }, { key: "data", label: "Data", num: true }], DEMO.cadastros));
+        b.appendChild(h("p", { class: "sub", style: "line-height:1.6", text: "Quando o banco de dados for ligado, cada ouvinte que se cadastrar no app aparece aqui com nome, cidade e data. Também passam a ser contados: quantos voltam a ouvir na semana e no mês, de quais cidades e por qual aparelho (Android, iPhone ou computador). Nada aqui é inventado: enquanto o banco não estiver ligado, estes números ficam em branco." }));
       }
     }).el);
-    g.appendChild(card({
-      title: "Como ouvem", desc: "% dos ouvintes por aparelho", kind: "demo", span: 4,
-      render: function (b) { hbars(b, DEMO.dispositivos, function (v) { return v + "%"; }); }
-    }).el);
+    ["Novos cadastros por mês", "Taxa de retorno", "Últimos cadastros", "Como ouvem"].forEach(function (t) {
+      g.appendChild(card({ title: t, kind: "db", span: 6, render: function (b) { semDados(b, MSG_BANCO); } }).el);
+    });
   };
 
   // ---------- ANUNCIANTES & FINANCEIRO ----------
+  var ANUN_KEY = "pontal-painel-anunciantes";
+  var PLANOS = ["Banner no app", "Spot em áudio", "Patrocínio de programa", "Oferta exclusiva", "Sorteio", "Pacote completo"];
+  function anunciantes() { try { return JSON.parse(localStorage.getItem(ANUN_KEY) || "[]"); } catch (e) { return []; } }
+  function salvarAnunciantes(a) { localStorage.setItem(ANUN_KEY, JSON.stringify(a)); }
   PAGES.anunciantes = function (g) {
-    var A = DEMO.anunciantes;
-    var total = A.reduce(function (t, a) { return t + a.valor; }, 0);
-    var receber = A.filter(function (a) { return a.status !== "pago"; }).reduce(function (t, a) { return t + a.valor; }, 0);
+    var A = anunciantes();
+    var soma = function (l) { return l.reduce(function (t, a) { return t + (+a.valor || 0); }, 0); };
+    var receber = A.filter(function (a) { return a.status !== "pago"; });
     var atras = A.filter(function (a) { return a.status === "atrasado"; });
-    g.appendChild(kpi({ label: "Receita contratada / mês", kind: "demo", value: money.format(total), foot: A.length + " anunciantes ativos" }).el);
-    g.appendChild(kpi({ label: "A receber", kind: "demo", value: money.format(receber), foot: "Pendentes e atrasados" }).el);
-    g.appendChild(kpi({ label: "Em atraso", kind: "demo", value: money.format(atras.reduce(function (t, a) { return t + a.valor; }, 0)), foot: atras.map(function (a) { return a.empresa; }).join(", ") || "Nenhum" }).el);
-    var imp = A.reduce(function (t, a) { return t + a.imp; }, 0), cl = A.reduce(function (t, a) { return t + a.cliques; }, 0);
-    g.appendChild(kpi({ label: "Cliques nos anúncios", kind: "demo", value: nf.format(cl), foot: "CTR médio " + pct(cl / imp * 100) + " · " + nf.format(imp) + " exibições" }).el);
+    g.appendChild(kpi({ label: "Receita contratada / mês", kind: "manual", value: money.format(soma(A)), foot: A.length + (A.length === 1 ? " anunciante" : " anunciantes") }).el);
+    g.appendChild(kpi({ label: "Já recebido", kind: "manual", value: money.format(soma(A) - soma(receber)), foot: "Marcados como pagos" }).el);
+    g.appendChild(kpi({ label: "A receber", kind: "manual", value: money.format(soma(receber)), foot: "Pendentes e atrasados" }).el);
+    g.appendChild(kpi({ label: "Em atraso", kind: "manual", value: money.format(soma(atras)), foot: atras.map(function (a) { return a.empresa; }).join(", ") || "Nenhum" }).el);
 
+    var tc = card({ title: "Contratos e pagamentos", desc: "Empresas locais que pagam para divulgar no app e na rádio · fica salvo neste navegador", kind: "manual", span: 12 });
+    if (!A.length) semDados(tc.body, "Nenhum anunciante cadastrado ainda. Use o formulário abaixo para adicionar o primeiro.");
+    else {
+      tc.body.appendChild(table([
+        { key: "empresa", label: "Empresa" }, { key: "plano", label: "Plano" }, { key: "contato", label: "WhatsApp" },
+        { key: "valor", label: "Valor/mês", num: true, fmt: money.format }, { key: "venc", label: "Vence dia", num: true },
+        { key: "st", label: "Pagamento" }, { key: "x", label: "" }
+      ], A.map(function (a, i) {
+        var sel = h("select", { "aria-label": "Situação do pagamento de " + a.empresa }, [["pago", "Pago"], ["pendente", "Pendente"], ["atrasado", "Atrasado"]].map(function (o) { return h("option", { value: o[0], text: o[1] }); }));
+        sel.value = a.status || "pendente";
+        sel.addEventListener("change", function () { A[i].status = sel.value; salvarAnunciantes(A); renderPage("anunciantes"); });
+        var del = h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Remover " + a.empresa, onclick: function () {
+          if (!confirm("Remover " + a.empresa + "?")) return; A.splice(i, 1); salvarAnunciantes(A); renderPage("anunciantes");
+        } }, [icon("trash")]);
+        return { empresa: a.empresa, plano: a.plano, contato: a.contato || "—", valor: +a.valor || 0, venc: a.venc || "—", st: h("span", { class: "row-status" }, [statusBadge(sel.value), sel]), x: del };
+      })));
+      tc.body.appendChild(h("div", { class: "form-actions", style: "margin-top:12px" }, [h("button", { class: "btn", type: "button", onclick: function () {
+        if (!confirm("Começar um novo mês? Todos voltam para “Pendente”.")) return;
+        A.forEach(function (a) { a.status = "pendente"; }); salvarAnunciantes(A); renderPage("anunciantes");
+      } }, ["Novo mês: marcar todos como pendente"])]));
+    }
+    g.appendChild(tc.el);
+
+    var fc = card({ title: "Novo anunciante", span: 7 });
+    var f = h("form", { class: "form" }, [
+      field("Empresa", "empresa"),
+      h("div", { class: "row2" }, [
+        h("label", null, ["Plano", h("select", { name: "plano" }, PLANOS.map(function (p) { return h("option", { text: p }); }))]),
+        field("WhatsApp do contato", "contato", "", "tel", "27 99999-9999")
+      ]),
+      h("div", { class: "row2" }, [field("Valor por mês (R$)", "valor", "", "number", "500"), field("Vence todo dia", "venc", "10", "number")]),
+      h("div", { class: "form-actions" }, [h("button", { class: "btn btn-primary", type: "submit" }, [icon("plus"), "Adicionar anunciante"])])
+    ]);
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); var v = formData(f);
+      if (!v.empresa || !v.valor) { toast("Preencha a empresa e o valor."); return; }
+      A.push({ empresa: v.empresa, plano: v.plano, contato: v.contato, valor: +v.valor, venc: v.venc, status: "pendente" });
+      salvarAnunciantes(A); renderPage("anunciantes"); toast("Anunciante adicionado.");
+    });
+    fc.body.appendChild(f);
+    g.appendChild(fc.el);
     g.appendChild(card({
-      title: "Receita de publicidade por mês", kind: "demo", span: 7,
-      render: function (b) { barChart(b, { values: DEMO.receitaMes, labels: DEMO.mesesLabels, highlight: DEMO.receitaMes.length - 1, fmtY: function (v) { return "R$" + nf.format(v / 1000) + "k"; }, fmtV: money.format }); },
-      table: function () { return table([{ key: "m", label: "Mês" }, { key: "v", label: "Receita", num: true, fmt: money.format }], DEMO.receitaMes.map(function (v, i) { return { m: DEMO.mesesLabels[i], v: v }; })); }
-    }).el);
-    g.appendChild(card({
-      title: "Desempenho por anunciante", desc: "Cliques no mês (banner, oferta e cupom)", kind: "demo", span: 5,
-      render: function (b) {
-        hbars(b, A.filter(function (a) { return a.cliques; }).sort(function (a, c) { return c.cliques - a.cliques; })
-          .map(function (a) { return { name: a.empresa, value: a.cliques }; }), function (v) { return nf.format(v) + " cliques"; });
-      }
-    }).el);
-    g.appendChild(card({
-      title: "Contratos e pagamentos", desc: "Empresas locais que pagam para divulgar no app e na rádio", kind: "demo", span: 12,
-      render: function (b) {
-        b.appendChild(table([
-          { key: "empresa", label: "Empresa" }, { key: "plano", label: "Plano" },
-          { key: "valor", label: "Valor/mês", num: true, fmt: money.format }, { key: "venc", label: "Vence dia", num: true },
-          { key: "st", label: "Pagamento" }, { key: "imp", label: "Exibições", num: true, fmt: nf.format },
-          { key: "cliques", label: "Cliques", num: true, fmt: nf.format }, { key: "ctr", label: "CTR", num: true, fmt: pct },
-          { key: "cupons", label: "Cupons usados", num: true, fmt: nf.format }
-        ], A.map(function (a) { var r = Object.assign({}, a); r.st = statusBadge(a.status); return r; })));
-      }
+      title: "Desempenho dos anúncios", desc: "Cliques em banners, ofertas e cupons", kind: "db", span: 5,
+      render: function (b) { semDados(b, "Os cliques em banners e ofertas passam a ser contados quando o banco de dados for ligado. Assim você mostra ao anunciante quantas pessoas viram e clicaram."); }
     }).el);
   };
 
@@ -571,7 +617,7 @@
       bCard.body.innerHTML = "";
       var list = h("div", { class: "items" });
       K.banners.forEach(function (b, i) {
-        var sw = h("div", { class: "swatch" }); sw.style.background = "linear-gradient(135deg," + b.cores[0] + "," + b.cores[1] + ")";
+        var sw = thumbEdit(b, TAM_BANNER, drawBanners); if (!b.imagem) sw.style.background = "linear-gradient(135deg," + b.cores[0] + "," + b.cores[1] + ")";
         list.appendChild(h("div", { class: "item" }, [sw,
           h("div", { class: "it-main" }, [h("strong", { text: b.titulo }), h("small", { text: b.anunciante + " · " + b.texto })]),
           toggle(b.ativo, "Banner ativo", function (v) { b.ativo = v; saveConteudo(); }),
@@ -579,7 +625,10 @@
         ]));
       });
       bCard.body.appendChild(list);
+      bCard.body.appendChild(h("p", { class: "sub hint", text: "Toque na miniatura de um banner para trocar a imagem dele." }));
+      var bImg = imagePicker("", TAM_BANNER);
       var f = h("form", { class: "form" }, [
+        h("label", null, ["Imagem do banner (opcional: sem imagem, usa as cores)", bImg.el]),
         h("div", { class: "row2" }, [field("Anunciante", "anunciante"), field("Título", "titulo")]),
         field("Texto", "texto"),
         h("div", { class: "row2" }, [field("Botão", "botao", "Saiba mais"), field("Link (opcional)", "link")]),
@@ -590,8 +639,9 @@
         e.preventDefault();
         var v = formData(f);
         if (!v.titulo) { toast("Preencha o título."); return; }
-        K.banners.push({ id: "b" + Date.now(), anunciante: v.anunciante || "Pontal FM", titulo: v.titulo, texto: v.texto, botao: v.botao || "Saiba mais", link: v.link, cores: [v.c1, v.c2], ativo: true });
-        saveConteudo(); drawBanners(); toast("Banner adicionado.");
+        K.banners.push({ id: "b" + Date.now(), anunciante: v.anunciante || "Pontal FM", titulo: v.titulo, texto: v.texto, botao: v.botao || "Saiba mais", link: v.link, cores: [v.c1, v.c2], imagem: bImg.get(), ativo: true });
+        if (!saveConteudo()) { K.banners.pop(); return; }
+        drawBanners(); toast("Banner adicionado.");
       });
       bCard.body.appendChild(h("h3", { class: "sub", text: "Novo banner", style: "margin:16px 0 10px;font-weight:700;color:var(--text)" }));
       bCard.body.appendChild(f);
@@ -604,8 +654,9 @@
     function drawOffers() {
       oCard.body.innerHTML = "";
       var list = h("div", { class: "items" });
+      if (!K.ofertas.length) list.appendChild(h("p", { class: "sub", text: "Nenhuma oferta ainda." }));
       K.ofertas.forEach(function (o, i) {
-        var sw = h("div", { class: "swatch" }); sw.style.background = o.cor;
+        var sw = thumbEdit(o, TAM_OFERTA, drawOffers); if (!o.imagem) sw.style.background = o.cor;
         list.appendChild(h("div", { class: "item" }, [sw,
           h("div", { class: "it-main" }, [h("strong", { text: o.empresa + " · " + o.desconto }), h("small", { text: o.oferta + " · cupom " + o.cupom + " · até " + o.validade })]),
           toggle(o.ativo, "Oferta ativa", function (v) { o.ativo = v; saveConteudo(); }),
@@ -613,7 +664,10 @@
         ]));
       });
       oCard.body.appendChild(list);
+      if (K.ofertas.length) oCard.body.appendChild(h("p", { class: "sub hint", text: "Toque na miniatura de uma oferta para trocar a imagem dela." }));
+      var oImg = imagePicker("", TAM_OFERTA);
       var f = h("form", { class: "form" }, [
+        h("label", null, ["Foto do produto ou da loja", oImg.el]),
         h("div", { class: "row2" }, [field("Empresa", "empresa"), field("Categoria", "categoria", "Comércio")]),
         field("Oferta", "oferta"),
         h("div", { class: "row2" }, [field("Preço (opcional)", "preco"), field("Desconto", "desconto", "-20%")]),
@@ -625,8 +679,10 @@
         e.preventDefault();
         var v = formData(f);
         if (!v.empresa || !v.oferta) { toast("Preencha empresa e oferta."); return; }
-        v.id = "o" + Date.now(); v.ativo = true; v.cupom = (v.cupom || "PONTAL").toUpperCase();
-        K.ofertas.push(v); saveConteudo(); drawOffers(); toast("Oferta adicionada.");
+        v.id = "o" + Date.now(); v.ativo = true; v.cupom = (v.cupom || "PONTAL").toUpperCase(); v.imagem = oImg.get();
+        K.ofertas.push(v);
+        if (!saveConteudo()) { K.ofertas.pop(); return; }
+        drawOffers(); toast("Oferta adicionada.");
       });
       oCard.body.appendChild(h("h3", { class: "sub", text: "Nova oferta", style: "margin:16px 0 10px;font-weight:700;color:var(--text)" }));
       oCard.body.appendChild(f);
@@ -690,6 +746,7 @@
       if (!arr.length) list.appendChild(h("p", { class: "sub", text: "Nenhum item ainda." }));
       arr.forEach(function (it, i) {
         list.appendChild(h("div", { class: "item" }, [
+          o.imagem ? thumbEdit(it, o.imagem, draw) : null,
           h("div", { class: "it-main" }, [h("strong", { text: o.line1(it) }), h("small", { text: o.line2(it) + (it.exemplo ? " · EXEMPLO" : "") })]),
           h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Remover", onclick: function () {
             if (!confirm("Remover “" + o.line1(it) + "”?")) return;
@@ -699,6 +756,12 @@
       });
       c.body.appendChild(list);
       var f = h("form", { class: "form" });
+      var pick = null;
+      if (o.imagem) {
+        if (arr.length) c.body.appendChild(h("p", { class: "sub hint", text: "Toque na miniatura de um item para trocar a imagem dele." }));
+        pick = imagePicker("", o.imagem);
+        f.appendChild(h("label", null, ["Imagem (opcional)", pick.el]));
+      }
       var row = null;
       o.fields.forEach(function (fd) {
         var node = fd.area
@@ -717,8 +780,10 @@
         var miss = o.fields.filter(function (fd) { return fd.req && !v[fd.name]; });
         if (miss.length) { toast("Preencha: " + miss.map(function (m) { return m.label; }).join(", ")); return; }
         var item = o.build(v);
+        if (pick && pick.get()) item.imagem = pick.get();
         if (o.prepend) arr.unshift(item); else arr.push(item);
-        saveConteudo(); draw(); toast("Adicionado.");
+        if (!saveConteudo()) { if (o.prepend) arr.shift(); else arr.pop(); return; }
+        draw(); toast("Adicionado.");
       });
       c.body.appendChild(h("h3", { text: o.addLabel, style: "margin:16px 0 10px;font-size:14px;font-weight:700" }));
       c.body.appendChild(f);
@@ -731,7 +796,7 @@
   PAGES.site = function (g) {
     g.appendChild(publishBar());
     g.appendChild(manager({
-      title: "Notícias", desc: "Aparecem na página inicial e em Notícias", key: "noticias", span: 12, prepend: true, addLabel: "Publicar notícia",
+      title: "Notícias da Pontal", desc: "Aparecem na página inicial e em Notícias, antes das notícias automáticas", key: "noticias", span: 12, prepend: true, addLabel: "Publicar notícia", imagem: TAM_NOTICIA,
       line1: function (n) { return n.titulo; }, line2: function (n) { return n.categoria + " · " + n.data; },
       fields: [
         { label: "Título", name: "titulo", req: true },
@@ -809,12 +874,8 @@
   // ---------- NOTIFICAÇÕES ----------
   var NOTIF_KEY = "pontal-painel-notificacoes";
   function notifs() {
-    try { var x = JSON.parse(localStorage.getItem(NOTIF_KEY) || "null"); if (x) return x; } catch (e) { /* */ }
-    return [
-      { titulo: "Sorteio no ar!", msg: "Participe do sorteio do Kit Churrasco. Mande QUERO O KIT no WhatsApp.", publico: "Todos", quando: "12/12 18:00", status: "enviada", aberturas: 31, demo: true },
-      { titulo: "Forró Pontal começando", msg: "Às 11h tem Forró Pontal. Aumenta o som!", publico: "Linhares", quando: "11/12 10:55", status: "enviada", aberturas: 24, demo: true },
-      { titulo: "Oferta relâmpago", msg: "Pizza grande + refri por R$ 49,90 só hoje com o cupom PONTAL25.", publico: "Cadastrados", quando: "15/12 17:30", status: "agendada", aberturas: null, demo: true }
-    ];
+    try { var x = JSON.parse(localStorage.getItem(NOTIF_KEY) || "null"); if (x) return x.filter(function (n) { return !n.demo; }); } catch (e) { /* */ }
+    return [];
   }
   PAGES.notificacoes = function (g) {
     var fCard = card({ title: "Nova notificação", desc: "Aparece no celular de quem ativou as notificações do app", span: 5 });
@@ -831,6 +892,7 @@
     var lCard = card({ title: "Histórico", span: 7 });
     function drawList() {
       lCard.body.innerHTML = "";
+      if (!notifs().length) return semDados(lCard.body, "Nenhuma notificação ainda. As que você criar aparecem aqui.");
       lCard.body.appendChild(table([
         { key: "titulo", label: "Título" }, { key: "publico", label: "Público" }, { key: "quando", label: "Quando" },
         { key: "st", label: "Situação" }, { key: "ab", label: "Aberturas", num: true }
@@ -869,8 +931,9 @@
     cfg.body.appendChild(f);
     g.appendChild(cfg.el);
 
-    var dr = card({ title: "Sortear ganhador", desc: DEMO.participantes.length + " participantes", kind: "demo", span: 7 });
-    var box = h("div", { class: "draw-box" }, [h("div", { class: "draw-name", text: "Pronto para sortear" }), h("div", { class: "draw-city", text: so.titulo })]);
+    var P = participantes();
+    var dr = card({ title: "Sortear ganhador", desc: P.length + (P.length === 1 ? " participante" : " participantes"), kind: "manual", span: 7 });
+    var box = h("div", { class: "draw-box" }, [h("div", { class: "draw-name", text: P.length ? "Pronto para sortear" : "Sem participantes" }), h("div", { class: "draw-city", text: P.length ? so.titulo : "Cole a lista de participantes abaixo" })]);
     var btn = h("button", { class: "btn btn-primary", type: "button" }, [icon("gift"), "Sortear agora"]);
     box.appendChild(btn);
     dr.body.appendChild(box);
@@ -882,11 +945,13 @@
       winners.appendChild(h("h3", { text: "Ganhadores", style: "font-size:13px;color:var(--text-2);margin-bottom:6px" }));
       winners.appendChild(table([{ key: "nome", label: "Nome" }, { key: "cidade", label: "Cidade" }, { key: "premio", label: "Prêmio" }, { key: "data", label: "Data", num: true }], w));
     }
+    btn.disabled = !P.length;
     btn.addEventListener("click", function () {
-      var P = DEMO.participantes, i = 0, n = 26 + Math.floor(Math.random() * 10);
+      if (!P.length) return;
+      var i = 0, n = 26 + Math.floor(Math.random() * 10);
       box.classList.remove("winner"); btn.disabled = true;
       (function spin() {
-        var p = P[Math.floor(Math.random() * P.length)];
+        var p = P[(crypto.getRandomValues(new Uint32Array(1))[0]) % P.length];
         box.querySelector(".draw-name").textContent = p.nome;
         box.querySelector(".draw-city").textContent = p.cidade;
         if (++i < n) { setTimeout(spin, 40 + i * 6); return; }
@@ -901,31 +966,55 @@
     drawWinners();
     g.appendChild(dr.el);
 
-    g.appendChild(card({
-      title: "Participantes", desc: "Quem mandou a palavra-chave no WhatsApp", kind: "demo", span: 12,
-      render: function (b) { b.appendChild(table([{ key: "nome", label: "Nome" }, { key: "cidade", label: "Cidade" }], DEMO.participantes)); }
-    }).el);
+    var pc = card({ title: "Participantes", desc: "Quem mandou a palavra-chave no WhatsApp. Um por linha, no formato: Nome - Cidade", kind: "manual", span: 12 });
+    var ta = h("textarea", { name: "lista", style: "min-height:180px", placeholder: "Maria da Silva - Linhares\nJoão Souza - Sooretama" });
+    ta.value = localStorage.getItem(PART_KEY) || "";
+    var pf = h("form", { class: "form" }, [h("label", null, ["Lista de participantes", ta]),
+      h("div", { class: "form-actions" }, [
+        h("button", { class: "btn", type: "button", onclick: function () { if (confirm("Apagar a lista de participantes?")) { localStorage.removeItem(PART_KEY); renderPage("sorteios"); } } }, ["Limpar lista"]),
+        h("button", { class: "btn btn-primary", type: "submit" }, ["Salvar lista"])
+      ])]);
+    pf.addEventListener("submit", function (e) { e.preventDefault(); localStorage.setItem(PART_KEY, ta.value); renderPage("sorteios"); toast(participantes().length + " participantes salvos."); });
+    pc.body.appendChild(pf);
+    g.appendChild(pc.el);
   };
+  var PART_KEY = "pontal-painel-participantes";
+  function participantes() {
+    var vistos = {};
+    return (localStorage.getItem(PART_KEY) || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean)
+      .map(function (l) { var p = l.split(/\s+[-–—]\s+|\s*[;,|]\s*/); return { nome: p[0], cidade: p[1] || "" }; })
+      .filter(function (p) { var k = p.nome.toLowerCase(); if (vistos[k]) return false; vistos[k] = 1; return true; });
+  }
 
   // ---------- CAMPANHAS ----------
   var CAMP_KEY = "pontal-painel-campanhas";
   function campanhas() {
     try { var x = JSON.parse(localStorage.getItem(CAMP_KEY) || "null"); if (x) return x; } catch (e) { /* */ }
-    return [
-      { nome: "Natal Premiado Pontal", anunciante: "Supermercado Bom Preço", inicio: "01/12", fim: "24/12", meta: 500, atual: 342, unidade: "participações", status: "ativa" },
-      { nome: "Kit Churrasco de Fim de Ano", anunciante: "Açougue Boi de Ouro", inicio: "10/12", fim: "28/12", meta: 300, atual: 118, unidade: "participações", status: "ativa" },
-      { nome: "Verão Pontal 2027", anunciante: "Auto Center Linhares", inicio: "05/01", fim: "28/02", meta: 1000, atual: 0, unidade: "cupons", status: "agendada" },
-      { nome: "Aniversário da Pontal", anunciante: "Pontal FM", inicio: "01/11", fim: "30/11", meta: 400, atual: 431, unidade: "cadastros", status: "encerrada" }
-    ];
+    return [];
   }
   PAGES.campanhas = function (g) {
-    campanhas().forEach(function (c) {
+    var lista = campanhas();
+    if (!lista.length) {
+      var ec = card({ title: "Campanhas", span: 12 });
+      semDados(ec.body, "Nenhuma campanha ainda. Crie a primeira no formulário abaixo e acompanhe a meta aqui.");
+      g.appendChild(ec.el);
+    }
+    lista.forEach(function (c, idx) {
       var p = Math.min(100, c.atual / c.meta * 100);
       var bar = h("div", { class: "progress" }, [h("span")]); bar.firstChild.style.width = p + "%";
+      var inp = h("input", { type: "number", min: "0", value: String(c.atual), "aria-label": "Resultado atual de " + c.nome, style: "width:110px" });
+      var stSel = h("select", { "aria-label": "Situação de " + c.nome }, [["agendada", "Agendada"], ["ativa", "Ativa"], ["encerrada", "Encerrada"]].map(function (o) { return h("option", { value: o[0], text: o[1] }); }));
+      stSel.value = c.status;
+      function salvar() { lista[idx].atual = +inp.value || 0; lista[idx].status = stSel.value; localStorage.setItem(CAMP_KEY, JSON.stringify(lista)); renderPage("campanhas"); }
       g.appendChild(h("section", { class: "card camp span-6" }, [
-        h("div", { class: "card-head" }, [h("div", null, [h("h2", { text: c.nome }), h("p", { text: c.anunciante + " · " + c.inicio + " a " + c.fim })]), h("div", { class: "card-tools" }, [tag("demo"), statusBadge(c.status)])]),
+        h("div", { class: "card-head" }, [h("div", null, [h("h2", { text: c.nome }), h("p", { text: c.anunciante + " · " + c.inicio + " a " + c.fim })]), h("div", { class: "card-tools" }, [statusBadge(c.status)])]),
         h("div", { class: "camp-meta" }, [h("span", { text: nf.format(c.atual) + " de " + nf.format(c.meta) + " " + c.unidade }), h("strong", { text: Math.round(p) + "%" })]),
-        bar
+        bar,
+        h("div", { class: "camp-edit" }, [h("label", null, ["Resultado atual ", inp]), stSel,
+          h("button", { class: "btn btn-sm", type: "button", onclick: salvar }, ["Atualizar"]),
+          h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Remover " + c.nome, onclick: function () {
+            if (!confirm("Remover a campanha " + c.nome + "?")) return; lista.splice(idx, 1); localStorage.setItem(CAMP_KEY, JSON.stringify(lista)); renderPage("campanhas");
+          } }, [icon("trash")])])
       ]));
     });
     var fc = card({ title: "Nova campanha", span: 12 });
@@ -1027,7 +1116,77 @@
     try { var x = JSON.parse(localStorage.getItem("pontal-conteudo") || "null"); if (x && x.banners) return Object.assign(JSON.parse(JSON.stringify(window.RADIO_CONTEUDO)), x); } catch (e) { /* */ }
     return JSON.parse(JSON.stringify(window.RADIO_CONTEUDO));
   }
-  function saveConteudo() { localStorage.setItem("pontal-conteudo", JSON.stringify(K)); }
+  function saveConteudo() {
+    try { localStorage.setItem("pontal-conteudo", JSON.stringify(K)); return true; }
+    catch (e) { toast("Espaço cheio: remova algumas imagens antigas ou use fotos menores."); return false; }
+  }
+
+  // ---------- IMAGENS ----------
+  // A foto escolhida é reduzida aqui mesmo (sem enviar para lugar nenhum) e
+  // guardada junto do conteúdo. Vai para o site no arquivo conteudo.js.
+  function reduzirImagem(file, maxW, maxH) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type)) { reject(new Error("tipo")); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var r = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
+        var w = Math.round(img.naturalWidth * r), hgt = Math.round(img.naturalHeight * r);
+        var cv = document.createElement("canvas"); cv.width = w; cv.height = hgt;
+        cv.getContext("2d").drawImage(img, 0, 0, w, hgt);
+        URL.revokeObjectURL(url);
+        resolve(cv.toDataURL("image/jpeg", 0.8));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("formato")); };
+      img.src = url;
+    });
+  }
+  function srcImg(v) { return !v ? "" : /^(data:|https?:)/.test(v) ? v : "../" + v; }
+  // campo "Imagem": prévia + escolher + remover. get() devolve o valor atual.
+  function imagePicker(atual, tam, onChange) {
+    var val = atual || "";
+    var prev = h("div", { class: "img-prev" });
+    var inp = h("input", { type: "file", accept: "image/*", hidden: "hidden" });
+    var rm = h("button", { class: "btn btn-sm", type: "button" }, ["Remover"]);
+    function show() {
+      prev.innerHTML = "";
+      if (val) { var im = h("img", { alt: "" }); im.src = srcImg(val); prev.appendChild(im); }
+      else prev.appendChild(h("span", { text: "Sem imagem" }));
+      rm.hidden = !val;
+    }
+    inp.addEventListener("change", function () {
+      var f = inp.files[0]; if (!f) return;
+      toast("Preparando a imagem…");
+      reduzirImagem(f, tam[0], tam[1]).then(function (d) { val = d; show(); if (onChange) onChange(val); toast("Imagem pronta."); })
+        .catch(function () { toast("Não consegui abrir essa imagem. Use JPG ou PNG."); });
+      inp.value = "";
+    });
+    rm.addEventListener("click", function () { val = ""; show(); if (onChange) onChange(val); });
+    show();
+    var el = h("div", { class: "img-field" }, [prev, h("div", { class: "img-actions" }, [
+      h("button", { class: "btn btn-sm", type: "button", onclick: function () { inp.click(); } }, [icon("image"), "Escolher imagem"]), rm, inp,
+      h("small", { class: "sub", text: "Tamanho ideal: " + tam[0] + " × " + tam[1] + " px (deitada)" })
+    ])]);
+    return { el: el, get: function () { return val; } };
+  }
+  // miniatura clicável na lista, para trocar a imagem de um item que já existe
+  function thumbEdit(item, tam, redraw) {
+    var inp = h("input", { type: "file", accept: "image/*", hidden: "hidden" });
+    var b = h("button", { class: "thumb-edit", type: "button", title: "Trocar imagem", "aria-label": "Trocar imagem" }, [inp]);
+    if (item.imagem) { var im = h("img", { alt: "" }); im.src = srcImg(item.imagem); b.appendChild(im); }
+    else b.appendChild(icon("image"));
+    b.addEventListener("click", function (e) { if (e.target !== inp) inp.click(); });
+    inp.addEventListener("change", function () {
+      var f = inp.files[0]; if (!f) return;
+      reduzirImagem(f, tam[0], tam[1]).then(function (d) {
+        var antes = item.imagem; item.imagem = d;
+        if (!saveConteudo()) item.imagem = antes; else toast("Imagem trocada.");
+        redraw();
+      }).catch(function () { toast("Não consegui abrir essa imagem. Use JPG ou PNG."); });
+    });
+    return b;
+  }
+  var TAM_BANNER = [1200, 600], TAM_OFERTA = [800, 450], TAM_NOTICIA = [1000, 560];
   function exportConteudo() {
     var txt = "// Conteúdo comercial da Pontal FM — gerado pelo painel em " + new Date().toLocaleString("pt-BR") + "\n" +
       "window.RADIO_CONTEUDO = " + JSON.stringify(K, null, 2) + ";\n";
@@ -1063,5 +1222,9 @@
 
   var start = (location.hash || "#geral").slice(1);
   renderPage(PAGES[start] ? start : "geral");
+  carregarHistorico().then(function () {
+    var atual = (location.hash || "#geral").slice(1);
+    if (historico.length && (atual === "geral" || atual === "audiencia")) renderPage(atual);
+  });
   pollLive();
 })();

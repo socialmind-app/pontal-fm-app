@@ -1,0 +1,64 @@
+# Publica o site e, a cada 30 minutos, o robô atualiza as notícias
+# e anota a audiência da rádio. O histórico de audiência fica guardado
+# na branch "dados" (sempre com 1 só commit, para o repositório não crescer).
+name: Publicar site e atualizar notícias
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Recuperar histórico de audiência
+        run: |
+          mkdir -p dados
+          if git fetch --depth=1 origin dados 2>/dev/null; then
+            git show FETCH_HEAD:audiencia.json > dados/audiencia.json || echo "[]" > dados/audiencia.json
+          else
+            echo "[]" > dados/audiencia.json
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Robô (notícias + audiência)
+        run: node robo/robo.mjs
+
+      - name: Guardar histórico de audiência
+        run: |
+          tmp=$(mktemp -d)
+          cp dados/audiencia.json "$tmp/"
+          cd "$tmp"
+          git init -q -b dados
+          git config user.name "robo-pontal"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audiencia.json
+          git commit -qm "Histórico de audiência"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dados
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deploy
+        uses: actions/deploy-pages@v4
