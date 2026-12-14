@@ -746,7 +746,7 @@
       if (!arr.length) list.appendChild(h("p", { class: "sub", text: "Nenhum item ainda." }));
       arr.forEach(function (it, i) {
         list.appendChild(h("div", { class: "item" }, [
-          o.imagem ? thumbEdit(it, o.imagem, draw) : null,
+          o.imagem ? thumbEdit(it, o.imagem, draw, o.campoImagem) : null,
           h("div", { class: "it-main" }, [h("strong", { text: o.line1(it) }), h("small", { text: o.line2(it) + (it.exemplo ? " · EXEMPLO" : "") })]),
           h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Remover", onclick: function () {
             if (!confirm("Remover “" + o.line1(it) + "”?")) return;
@@ -760,7 +760,7 @@
       if (o.imagem) {
         if (arr.length) c.body.appendChild(h("p", { class: "sub hint", text: "Toque na miniatura de um item para trocar a imagem dele." }));
         pick = imagePicker("", o.imagem);
-        f.appendChild(h("label", null, ["Imagem (opcional)", pick.el]));
+        f.appendChild(h("label", null, [o.rotuloImagem || "Imagem (opcional)", pick.el]));
       }
       var row = null;
       o.fields.forEach(function (fd) {
@@ -779,8 +779,9 @@
         var v = formData(f);
         var miss = o.fields.filter(function (fd) { return fd.req && !v[fd.name]; });
         if (miss.length) { toast("Preencha: " + miss.map(function (m) { return m.label; }).join(", ")); return; }
+        if (o.imagemObrigatoria && pick && !pick.get()) { toast("Escolha a foto primeiro."); return; }
         var item = o.build(v);
-        if (pick && pick.get()) item.imagem = pick.get();
+        if (pick && pick.get()) item[o.campoImagem || "imagem"] = pick.get();
         if (o.prepend) arr.unshift(item); else arr.push(item);
         if (!saveConteudo()) { if (o.prepend) arr.shift(); else arr.pop(); return; }
         draw(); toast("Adicionado.");
@@ -843,23 +844,23 @@
     }));
     g.appendChild(manager({
       title: "Equipe", desc: "Locutores e direção", key: "equipe", addLabel: "Adicionar pessoa",
+      imagem: TAM_EQUIPE, campoImagem: "foto", rotuloImagem: "Foto da pessoa (opcional)",
       line1: function (m) { return m.nome; }, line2: function (m) { return m.funcao + (m.programa ? " · " + m.programa : ""); },
       fields: [
         { label: "Nome", name: "nome", req: true },
         { label: "Função", name: "funcao", half: true, ph: "Locutor(a)" },
-        { label: "Programa", name: "programa", half: true },
-        { label: "Foto (assets/equipe/...)", name: "foto" }
+        { label: "Programa", name: "programa", half: true }
       ],
-      build: function (v) { return { nome: v.nome, funcao: v.funcao || "Locutor(a)", programa: v.programa, foto: v.foto, exemplo: false }; }
+      build: function (v) { return { nome: v.nome, funcao: v.funcao || "Locutor(a)", programa: v.programa, foto: "", exemplo: false }; }
     }));
     g.appendChild(manager({
-      title: "Galeria", desc: "Coloque as fotos em assets/galeria/ e cadastre aqui", key: "galeria", addLabel: "Adicionar foto",
-      line1: function (f) { return f.legenda || f.src; }, line2: function (f) { return f.src; },
+      title: "Galeria", desc: "Fotos da rádio, dos eventos e dos bastidores", key: "galeria", addLabel: "Adicionar foto",
+      imagem: TAM_GALERIA, campoImagem: "src", rotuloImagem: "Foto", imagemObrigatoria: true,
+      line1: function (f) { return f.legenda || "Foto sem legenda"; }, line2: function () { return "Galeria"; },
       fields: [
-        { label: "Arquivo da foto", name: "src", req: true, ph: "assets/galeria/foto1.jpg" },
-        { label: "Legenda", name: "legenda" }
+        { label: "Legenda (opcional)", name: "legenda" }
       ],
-      build: function (v) { return { src: v.src, legenda: v.legenda }; }
+      build: function (v) { return { src: "", legenda: v.legenda }; }
     }));
     var so = K.sobre || (K.sobre = { texto: "", cidade: "Linhares - ES" });
     var sc = card({ title: "Sobre a rádio", desc: "Texto da página Sobre", span: 12 });
@@ -1142,6 +1143,19 @@
     });
   }
   function srcImg(v) { return !v ? "" : /^(data:|https?:)/.test(v) ? v : "../" + v; }
+  function formato(tam) { return tam[0] === tam[1] ? "quadrada" : tam[0] > tam[1] ? "deitada" : "em pé"; }
+  // link de uma imagem que já está na internet (site da loja, Instagram aberto no navegador...)
+  function pedirLink(ok) {
+    var u = prompt("Cole aqui o link da imagem (começa com https://).\nDica: no navegador, toque e segure a foto e escolha “Copiar endereço da imagem”.");
+    if (u === null) return;
+    u = u.trim();
+    if (!/^https://S+$/i.test(u)) { toast("Esse link não parece de imagem. Ele precisa começar com https://"); return; }
+    toast("Conferindo a imagem…");
+    var im = new Image();
+    im.onload = function () { ok(u); toast("Imagem pronta."); };
+    im.onerror = function () { toast("Não consegui abrir esse link. Tente escolher a foto pela galeria."); };
+    im.src = u;
+  }
   // campo "Imagem": prévia + escolher + remover. get() devolve o valor atual.
   function imagePicker(atual, tam, onChange) {
     var val = atual || "";
@@ -1164,29 +1178,34 @@
     rm.addEventListener("click", function () { val = ""; show(); if (onChange) onChange(val); });
     show();
     var el = h("div", { class: "img-field" }, [prev, h("div", { class: "img-actions" }, [
-      h("button", { class: "btn btn-sm", type: "button", onclick: function () { inp.click(); } }, [icon("image"), "Escolher imagem"]), rm, inp,
-      h("small", { class: "sub", text: "Tamanho ideal: " + tam[0] + " × " + tam[1] + " px (deitada)" })
+      h("button", { class: "btn btn-sm btn-primary", type: "button", onclick: function () { inp.click(); } }, [icon("image"), "Escolher foto"]),
+      h("button", { class: "btn btn-sm", type: "button", onclick: function () {
+        pedirLink(function (u) { val = u; show(); if (onChange) onChange(val); });
+      } }, ["Colar link da internet"]),
+      rm, inp,
+      h("small", { class: "sub", text: "No celular abre a galeria ou a câmera. Tamanho ideal: " + tam[0] + " × " + tam[1] + " px (" + formato(tam) + ")" })
     ])]);
     return { el: el, get: function () { return val; } };
   }
   // miniatura clicável na lista, para trocar a imagem de um item que já existe
-  function thumbEdit(item, tam, redraw) {
+  function thumbEdit(item, tam, redraw, campo) {
+    campo = campo || "imagem";
     var inp = h("input", { type: "file", accept: "image/*", hidden: "hidden" });
     var b = h("button", { class: "thumb-edit", type: "button", title: "Trocar imagem", "aria-label": "Trocar imagem" }, [inp]);
-    if (item.imagem) { var im = h("img", { alt: "" }); im.src = srcImg(item.imagem); b.appendChild(im); }
+    if (item[campo]) { var im = h("img", { alt: "" }); im.src = srcImg(item[campo]); b.appendChild(im); }
     else b.appendChild(icon("image"));
     b.addEventListener("click", function (e) { if (e.target !== inp) inp.click(); });
     inp.addEventListener("change", function () {
       var f = inp.files[0]; if (!f) return;
       reduzirImagem(f, tam[0], tam[1]).then(function (d) {
-        var antes = item.imagem; item.imagem = d;
-        if (!saveConteudo()) item.imagem = antes; else toast("Imagem trocada.");
+        var antes = item[campo]; item[campo] = d;
+        if (!saveConteudo()) item[campo] = antes; else toast("Imagem trocada.");
         redraw();
       }).catch(function () { toast("Não consegui abrir essa imagem. Use JPG ou PNG."); });
     });
     return b;
   }
-  var TAM_BANNER = [1200, 600], TAM_OFERTA = [800, 450], TAM_NOTICIA = [1000, 560];
+  var TAM_BANNER = [1200, 600], TAM_OFERTA = [800, 450], TAM_NOTICIA = [1000, 560], TAM_EQUIPE = [600, 600], TAM_GALERIA = [1200, 1200];
   function exportConteudo() {
     var txt = "// Conteúdo comercial da Pontal FM — gerado pelo painel em " + new Date().toLocaleString("pt-BR") + "\n" +
       "window.RADIO_CONTEUDO = " + JSON.stringify(K, null, 2) + ";\n";
