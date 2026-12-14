@@ -1,0 +1,286 @@
+// =====================================================================
+//  Pontal FM — página de entrada (site)
+//  Player ao vivo, música tocando com capa, programação de hoje,
+//  últimas notícias e botão de instalar o app.
+//  Tudo vem do config.js; não precisa mexer aqui.
+// =====================================================================
+(function () {
+  "use strict";
+  var C = window.RADIO_CONFIG;
+  var M = window.PontalMusica;
+  var $ = function (id) { return document.getElementById(id); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  var LOGO = "assets/icon-512.png";
+  var DIAS = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+
+  function whats(texto) {
+    return "https://wa.me/" + String(C.whatsapp || "").replace(/\D/g, "") + "?text=" + encodeURIComponent(texto || "");
+  }
+  var toastT = null;
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 4500);
+  }
+
+  // ---------- horário da rádio ----------
+  function agora() {
+    var parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: C.fuso, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
+    }).formatToParts(new Date());
+    var get = function (t) { return (parts.find(function (p) { return p.type === t; }) || {}).value; };
+    var h = parseInt(get("hour"), 10) % 24;
+    return { dia: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday")), min: h * 60 + parseInt(get("minute"), 10) };
+  }
+  function toMin(s) { var p = s.split(":"); return +p[0] * 60 + +p[1]; }
+  function rot(s) { var p = s.split(":"); var h = p[0] === "24" ? 0 : +p[0]; return p[1] === "00" ? h + "h" : h + "h" + p[1]; }
+
+  var programa = null;
+  function renderGrade() {
+    var n = agora();
+    var lista = C.programacao[DIAS[n.dia]] || C.programacao.todos || [];
+    var ol = $("grade"); ol.innerHTML = "";
+    programa = null;
+    lista.forEach(function (p) {
+      var ini = toMin(p.inicio), fim = toMin(p.fim);
+      var li = document.createElement("li");
+      var h = document.createElement("span"); h.className = "h";
+      var nome = document.createElement("span"); nome.className = "p"; nome.textContent = p.programa;
+      if (n.min >= ini && n.min < fim) {
+        programa = p; li.className = "now";
+        h.innerHTML = '<span class="dot"></span>';
+        h.appendChild(document.createTextNode("NO AR · " + rot(p.inicio) + " às " + rot(p.fim)));
+      } else {
+        if (n.min >= fim) li.className = "past";
+        h.textContent = rot(p.inicio) + " às " + rot(p.fim);
+      }
+      li.appendChild(h); li.appendChild(nome); ol.appendChild(li);
+    });
+    $("onAirName").textContent = programa ? programa.programa : C.nome;
+    $("onAirTime").textContent = programa ? "· " + rot(programa.inicio) + " às " + rot(programa.fim) : "";
+    if (!song) mostrar();
+  }
+
+  // ---------- player ----------
+  var audio = null, tocando = false, carregando = false;
+  function setBotoes() {
+    $$(".js-play").forEach(function (b) {
+      b.querySelector("use").setAttribute("href", tocando || carregando ? "#i-pause" : "#i-play");
+      var txt = b.querySelector("span");
+      if (txt) txt.textContent = carregando ? "Conectando..." : tocando ? "Pausar" : "Ouvir agora";
+      b.setAttribute("aria-label", tocando ? "Pausar" : "Ouvir ao vivo");
+    });
+    document.body.classList.toggle("playing", tocando);
+    $("dockSub").textContent = carregando ? "Conectando..." : tocando ? "Tocando ao vivo" : "Toque para ouvir";
+  }
+  function play() {
+    if (!audio) {
+      audio = new Audio();
+      audio.preload = "none";
+      audio.addEventListener("playing", function () { tocando = true; carregando = false; setBotoes(); });
+      audio.addEventListener("waiting", function () { carregando = true; setBotoes(); });
+      audio.addEventListener("pause", function () { tocando = false; carregando = false; setBotoes(); });
+      audio.addEventListener("error", function () {
+        if (!carregando && !tocando) return;
+        tocando = false; carregando = false; setBotoes();
+        toast("Não foi possível conectar agora. Tente de novo em instantes.");
+      });
+    }
+    carregando = true; setBotoes();
+    audio.src = C.stream;   // ao tirar o src na pausa, o play seguinte volta para o ao vivo
+    audio.play().catch(function () { carregando = false; setBotoes(); });
+    pollMeta();
+  }
+  function pause() {
+    if (!audio) return;
+    audio.pause(); audio.removeAttribute("src"); audio.load();
+    tocando = false; carregando = false; setBotoes();
+  }
+  $$(".js-play").forEach(function (b) {
+    b.addEventListener("click", function () { if (tocando || carregando) pause(); else play(); });
+  });
+
+  // ---------- tocando agora + capa ----------
+  var song = null, capa = null, metaT = null, falhas = 0;
+  function mostrar() {
+    var titulo, artista, img = LOGO;
+    if (song && capa) { titulo = capa.title; artista = capa.artist; img = capa.img; }
+    else if (song) { titulo = song.title; artista = song.artist || C.nome; }
+    else { titulo = programa ? programa.programa : C.nome; artista = C.slogan; }
+    $("npTitle").textContent = titulo;
+    $("npArtist").textContent = artista;
+    $("npProg").textContent = (programa ? programa.programa : C.nome) + " · ao vivo";
+    $("dockTitle").textContent = song ? titulo + (song.artist || capa ? " · " + artista : "") : "Pontal FM ao vivo";
+    var im = $("npArt");
+    if (im.getAttribute("src") !== img) {
+      im.onerror = function () { im.onerror = null; im.src = LOGO; };
+      im.src = img;
+    }
+    if ("mediaSession" in navigator && window.MediaMetadata) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: titulo, artist: artista, album: C.nome,
+        artwork: [{ src: img, sizes: img === LOGO ? "512x512" : "600x600", type: img === LOGO ? "image/png" : "image/jpeg" }]
+      });
+    }
+  }
+  function pollMeta() {
+    clearTimeout(metaT);
+    if (!C.metadados || falhas >= 5) return;
+    M.jsonp(C.metadados).then(function (d) {
+      falhas = 0;
+      var novo = M.parseSong(d && d.songtitle);
+      if (JSON.stringify(novo) !== JSON.stringify(song)) {
+        song = novo; capa = null; mostrar();
+        if (song) {
+          var pedido = song;
+          M.buscarCapa(song).then(function (c) { if (song === pedido && c) { capa = c; mostrar(); } });
+        }
+      }
+    }).catch(function () { falhas++; }).then(function () {
+      metaT = setTimeout(pollMeta, tocando ? 12000 : 30000);
+    });
+  }
+
+  // ---------- banners (mesma lista do app: conteudo.js / painel) ----------
+  function banners() {
+    // igual ao app: se o painel deste aparelho tiver uma prévia salva, ela vale aqui também
+    var K = window.RADIO_CONTEUDO || {};
+    try {
+      var salvo = JSON.parse(localStorage.getItem("pontal-conteudo") || "null");
+      if (salvo && salvo.banners) K = Object.assign({}, K, salvo);
+    } catch (e) { /* ignora */ }
+    var lista = (K.banners || []).filter(function (b) { return b.ativo; });
+    if (!lista.length) return;
+    var wrap = $("carousel"), dots = $("carouselDots");
+    lista.forEach(function (b, i) {
+      var a = document.createElement("a");
+      a.className = "banner" + (b.imagem ? " has-img" : "");
+      var cores = b.cores || ["#ff7a1a", "#0b60de"];
+      a.style.background = "linear-gradient(135deg," + cores[0] + "," + cores[1] + ")";
+      if (b.imagem) {
+        var im = document.createElement("img");
+        im.className = "banner-img"; im.alt = ""; im.loading = "lazy"; im.decoding = "async";
+        im.onerror = function () { im.remove(); a.classList.remove("has-img"); };
+        im.src = b.imagem; a.appendChild(im);
+      }
+      if (b.link === "anuncie") a.href = "#anuncie";
+      else if (b.link) { a.href = b.link; a.target = "_blank"; a.rel = "noopener"; }
+      else a.href = "app.html";
+      var top = document.createElement("div");
+      var sp = document.createElement("span"); sp.className = "sp";
+      sp.textContent = b.link === "anuncie" ? "Pontal FM" : "Patrocinado · " + (b.anunciante || "");
+      var h = document.createElement("h3"); h.textContent = b.titulo || "";
+      top.appendChild(sp); top.appendChild(h);
+      if (b.texto) { var p = document.createElement("p"); p.textContent = b.texto; top.appendChild(p); }
+      a.appendChild(top);
+      if (b.botao) { var cta = document.createElement("span"); cta.className = "banner-cta"; cta.textContent = b.botao; a.appendChild(cta); }
+      wrap.appendChild(a);
+      var d = document.createElement("span"); if (i === 0) d.className = "on"; dots.appendChild(d);
+    });
+    wrap.classList.toggle("solo", lista.length === 1);
+    $("banners").hidden = false;
+    // pontinhos e troca automática a cada 5 segundos
+    function porTela() { var b = wrap.firstElementChild; return b ? Math.max(1, Math.round(wrap.clientWidth / b.offsetWidth)) : 1; }
+    function paginas() { return Math.max(1, lista.length - porTela() + 1); }
+    function atualizaDots() {
+      var n = paginas();
+      dots.hidden = n < 2;
+      Array.prototype.forEach.call(dots.children, function (d, i) { d.style.display = i < n ? "" : "none"; });
+    }
+    var idx = 0, parado = false;
+    wrap.addEventListener("scroll", function () {
+      var b = wrap.firstElementChild; if (!b) return;
+      idx = Math.round(wrap.scrollLeft / (b.offsetWidth + 16));
+      Array.prototype.forEach.call(dots.children, function (d, i) { d.className = i === idx ? "on" : ""; });
+    }, { passive: true });
+    wrap.addEventListener("pointerenter", function () { parado = true; });
+    wrap.addEventListener("pointerleave", function () { parado = false; });
+    wrap.addEventListener("touchstart", function () { parado = true; }, { passive: true });
+    window.addEventListener("resize", atualizaDots);
+    atualizaDots();
+    setInterval(function () {
+      var n = paginas();
+      if (parado || n < 2 || document.hidden) return;
+      idx = (idx + 1) % n;
+      var b = wrap.firstElementChild;
+      wrap.scrollTo({ left: idx * (b.offsetWidth + 16), behavior: "smooth" });
+    }, 5000);
+  }
+
+  // ---------- notícias (mesmo arquivo que o robô atualiza para o app) ----------
+  function haQuanto(iso) {
+    var min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (!(min >= 0)) return "";
+    if (min < 60) return "há " + Math.max(1, min) + " min";
+    var h = Math.round(min / 60); if (h < 24) return "há " + h + " h";
+    var d = Math.round(h / 24); return d === 1 ? "ontem" : "há " + d + " dias";
+  }
+  function noticias() {
+    fetch("dados/noticias.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var lista = (j && j.noticias) || [];
+      if (!lista.length) return;
+      var reg = lista.filter(function (n) { return n.area === "regiao"; });
+      var resto = lista.filter(function (n) { return n.area !== "regiao"; });
+      var top = reg.concat(resto).filter(function (n) { return n.imagem; }).slice(0, 3);
+      if (top.length < 3) top = reg.concat(resto).slice(0, 3);
+      var box = $("news"); box.innerHTML = "";
+      top.forEach(function (n) {
+        var a = document.createElement("a");
+        a.className = "nc"; a.href = n.link; a.target = "_blank"; a.rel = "noopener";
+        var im = document.createElement("div"); im.className = "nc-img";
+        if (n.imagem) im.style.backgroundImage = "url(\"" + String(n.imagem).replace(/"/g, "%22") + "\")";
+        var body = document.createElement("div"); body.className = "nc-body";
+        var meta = document.createElement("div"); meta.className = "nc-meta";
+        if (n.area === "regiao") { var tg = document.createElement("span"); tg.className = "nc-tag"; tg.textContent = "Região"; meta.appendChild(tg); }
+        meta.appendChild(document.createTextNode(haQuanto(n.data)));
+        var h = document.createElement("h3"); h.textContent = n.titulo;
+        var src = document.createElement("span"); src.className = "src"; src.textContent = "Ler no " + n.fonte + " ›";
+        body.appendChild(meta); body.appendChild(h); body.appendChild(src);
+        a.appendChild(im); a.appendChild(body); box.appendChild(a);
+      });
+      $("newsNote").textContent = "Notícias de " + (j.fontes || []).join(", ") + ". Atualizadas automaticamente.";
+      $("noticias").hidden = false;
+    }).catch(function () { /* sem notícias: a seção fica escondida */ });
+  }
+
+  // ---------- instalar ----------
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var android = /android/i.test(navigator.userAgent);
+  if (ios) $("stepsAndroid").hidden = true;
+  if (android) $("stepsIos").hidden = true;
+  var pedidoInstalar = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault(); pedidoInstalar = e;
+    $("btnInstall").hidden = false;
+    $("stepsAndroid").hidden = true; $("stepsIos").hidden = true;
+  });
+  $("btnInstall").addEventListener("click", function () {
+    if (!pedidoInstalar) return;
+    pedidoInstalar.prompt();
+    pedidoInstalar.userChoice.then(function (r) {
+      pedidoInstalar = null; $("btnInstall").hidden = true;
+      if (r && r.outcome === "accepted") toast("Pronto! A Pontal FM está no seu celular.");
+      else { $("stepsAndroid").hidden = ios; $("stepsIos").hidden = android; }
+    });
+  });
+  window.addEventListener("appinstalled", function () { $("btnInstall").hidden = true; });
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+  }
+
+  // ---------- contatos ----------
+  $("frase").textContent = C.frase;
+  $("adWhats").href = whats("Olá, Pontal FM! Quero anunciar minha empresa na rádio. Pode me passar os valores?");
+  $("ftWhats").href = whats("Olá, Pontal FM!");
+  $("ftInsta").href = C.instagram; $("ftFace").href = C.facebook;
+  $("ftMail").href = "mailto:" + C.email; $("ftMailTxt").textContent = C.email;
+  $("ano").textContent = new Date().getFullYear();
+  if (!C.whatsapp) { $("adWhats").hidden = true; $("ftWhats").hidden = true; }
+
+  // ---------- início ----------
+  renderGrade();
+  setInterval(renderGrade, 60000);
+  setBotoes();
+  banners();
+  pollMeta();
+  noticias();
+})();

@@ -2,7 +2,9 @@
 
 Site oficial e app (PWA) da **Pontal FM Linhares**, rádio online de Linhares (ES). *Na sua sintonia.*
 
-- **Site / app do ouvinte:** `index.html` — player ao vivo, programação, notícias, podcasts, ofertas, sorteios, eventos, recados, equipe, contato e anuncie. Pode ser instalado no celular.
+- **Site (página de entrada):** `index.html` + `landing.css` + `landing.js` — apresenta a rádio, mostra os mesmos banners do app (cadastrados no painel), toca ao vivo, mostra a música com capa, a programação de hoje, as últimas notícias, o anuncie e ensina a instalar o app. Os botões "Abrir o app" levam para `app.html`.
+- **App do ouvinte:** `app.html` (endereço `/app`) — player ao vivo, programação, notícias, podcasts, ofertas, sorteios, eventos, recados, equipe, contato e anuncie. Pode ser instalado no celular; quem abre pelo ícone instalado vai direto para ele.
+- **Tocando agora e capa do disco:** `musica.js` — usado pelo site e pelo app.
 - **Painel da direção:** `painel/` — audiência ao vivo do servidor, indicadores, anunciantes, publicidade, conteúdo do site, notificações, sorteios, campanhas e teste de escuta.
 
 ## Onde mudar cada coisa

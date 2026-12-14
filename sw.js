@@ -1,11 +1,15 @@
 // Guarda a "casca" do app para abrir rápido e funcionar mesmo com internet fraca.
 // O áudio ao vivo e o "tocando agora" nunca passam pelo cache.
-var CACHE = "pontal-fm-v5";
+var CACHE = "pontal-fm-v6";
 var SHELL = [
   "./",
   "index.html",
+  "landing.css",
+  "landing.js",
+  "app.html",
   "styles.css",
   "app.js",
+  "musica.js",
   "config.js",
   "conteudo.js",
   "manifest.webmanifest",
@@ -45,7 +49,7 @@ self.addEventListener("fetch", function (e) {
       return res;
     }).catch(function () {
       return caches.match(req).then(function (hit) {
-        return hit || caches.match("index.html");
+        return hit || caches.match(new URL(req.url).pathname.indexOf("app") > -1 ? "app.html" : "index.html");
       });
     })
   );
