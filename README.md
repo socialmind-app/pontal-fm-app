@@ -29,3 +29,14 @@ Para mudar as fontes, edite a lista `FONTES` no começo do arquivo. Se o robô p
 ## Publicação
 
 Publicado com GitHub Pages pelo próprio robô (GitHub Actions), a cada mudança na branch `main` e a cada 30 minutos. Não precisa de build: são arquivos estáticos.
+
+## Servidor e banco de dados (Render + Neon)
+
+Com o servidor ligado, o painel pede e-mail e senha e **tudo o que for mudado vai direto para o site e o app** (sem baixar `conteudo.js`).
+
+- **Código:** `servidor/` (Node). Testes: `cd servidor && npm install && npm run teste` (usa um banco de teste, não o Neon).
+- **Render:** criado pelo arquivo `render.yaml` (New → Blueprint → este repositório). Plano grátis; deixe um "despertador" chamando `https://<servidor>/api/saude` a cada 5 minutos para ele não dormir.
+- **Neon:** banco Postgres grátis. O endereço (connection string) vai na variável `DATABASE_URL` do Render.
+- **Variáveis no Render:** `DATABASE_URL`, `ADMIN_EMAILS` (quem pode entrar, separados por vírgula) e `CODIGO_ACESSO` (o Render cria sozinho; serve para criar a senha no primeiro acesso ou trocar uma senha esquecida).
+- **Ligar no site:** coloque o endereço do servidor em `config.js` → `api`.
+- **Como funciona:** o site e o app abrem na hora com a última versão guardada no aparelho e depois buscam a versão nova no servidor. As fotos escolhidas no painel ficam no banco e são servidas em `/img/...`. O servidor guarda as últimas 60 versões de cada coisa, para desfazer um erro.

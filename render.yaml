@@ -1,0 +1,23 @@
+# Configuração do servidor da Pontal FM no Render (Blueprint).
+# No Render: New > Blueprint > escolha este repositório.
+services:
+  - type: web
+    name: pontal-fm-servidor
+    runtime: node
+    plan: free
+    rootDir: servidor
+    buildCommand: npm install --omit=dev
+    startCommand: node servidor.js
+    healthCheckPath: /api/saude
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # endereço do banco do Neon (cole o "connection string" do Neon)
+      - key: DATABASE_URL
+        sync: false
+      # e-mails que podem entrar no painel, separados por vírgula
+      - key: ADMIN_EMAILS
+        sync: false
+      # código para criar a senha no primeiro acesso (o Render cria sozinho)
+      - key: CODIGO_ACESSO
+        generateValue: true

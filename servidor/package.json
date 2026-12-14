@@ -1,0 +1,22 @@
+{
+  "name": "pontal-fm-servidor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor da Pontal FM: login do painel e banco de dados do site e do app",
+  "main": "servidor.js",
+  "scripts": {
+    "start": "node servidor.js",
+    "teste": "node teste.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^4.22.3",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  }
+}

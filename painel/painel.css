@@ -280,3 +280,27 @@ tr:last-child td { border-bottom: 0; }
   .main { padding: 18px 14px 48px; }
   .form .row2 { grid-template-columns: 1fr; }
 }
+
+/* ---------- login e "salvo no site" (nuvem.js) ---------- */
+body.nuvem-fechado > :not(.nuvem-tela):not(svg) { display: none !important; }
+.nuvem-tela { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; overflow-y: auto; background: radial-gradient(120% 80% at 50% 0%, #142a66 0%, var(--bg, #0a1026) 60%); }
+.nuvem-caixa { width: min(400px, 100%); padding: 28px 24px; text-align: center; }
+.nuvem-caixa img { border-radius: 16px; margin: 0 auto 12px; display: block; }
+.nuvem-caixa h1 { font-size: 21px; margin: 0; }
+.nuvem-sub { color: var(--text-2); font-size: 14px; margin: 6px 0 18px; }
+.nuvem-caixa .form { text-align: left; }
+.nuvem-caixa .form .btn { width: 100%; justify-content: center; height: 46px; font-size: 15px; }
+.nuvem-msg { color: #ffb4a8; font-size: 14px; margin: 0 0 12px; min-height: 0; }
+.nuvem-msg:empty { display: none; }
+.nuvem-dica { font-size: 13px; color: var(--text-2); margin: 0; }
+.nuvem-link { background: none; border: 0; color: #8cb8ff; font: inherit; font-size: 14px; font-weight: 600; margin-top: 16px; cursor: pointer; text-decoration: underline; }
+.nuvem-selo { position: fixed; right: 14px; bottom: 14px; z-index: 90; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--surface-2, #16204a); border: 1px solid var(--line, rgba(255,255,255,.1)); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.nuvem-ponto { width: 9px; height: 9px; border-radius: 50%; background: #9aa3bd; flex: none; }
+.nuvem-selo.ok .nuvem-ponto { background: #34d399; }
+.nuvem-selo.salvando .nuvem-ponto { background: #fbbf24; animation: nuvemPisca 1s infinite; }
+.nuvem-selo.erro { border-color: rgba(255, 120, 100, .6); }
+.nuvem-selo.erro .nuvem-ponto { background: #ff6b5b; }
+@keyframes nuvemPisca { 50% { opacity: .3; } }
+.nuvem-sair { background: rgba(255,255,255,.08); border: 0; color: var(--text); font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+@media (max-width: 700px) { .nuvem-selo { left: 10px; right: 10px; bottom: 10px; justify-content: space-between; } }
+body:has(.nuvem-selo) .toast { bottom: 70px; }

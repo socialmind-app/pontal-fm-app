@@ -2,14 +2,8 @@
   "use strict";
 
   var C = window.RADIO_CONFIG;
-  // o painel pode ter editado o conteúdo neste navegador
-  var K = (function () {
-    try {
-      var saved = JSON.parse(localStorage.getItem("pontal-conteudo") || "null");
-      if (saved && saved.banners) return Object.assign({}, window.RADIO_CONTEUDO, saved);
-    } catch (e) { /* ignora */ }
-    return window.RADIO_CONTEUDO;
-  })();
+  // conteúdo: última versão guardada (ou conteudo.js); o servidor atualiza depois
+  var K = window.PontalOnline.inicial();
 
   var $ = function (id) { return document.getElementById(id); };
   var $$ = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
@@ -444,6 +438,7 @@
   // ===================================================================
   function demoTag() { var t = el("span", "tag-demo", "EXEMPLO"); return t; }
 
+  var bannersQtd = 0;
   function renderBanners() {
     var wrap = $("carousel"), dots = $("carouselDots");
     wrap.innerHTML = ""; dots.innerHTML = "";
@@ -477,6 +472,10 @@
       track("banner_exibicao", { id: b.id });
     });
     dots.hidden = list.length < 2;
+    bannersQtd = list.length;
+    wrap.scrollLeft = 0;
+    if (wrap.dataset.pronto) return;      // rolagem automática já ligada
+    wrap.dataset.pronto = "1";
     // pontos + rolagem automática
     var idx = 0;
     wrap.addEventListener("scroll", function () {
@@ -486,8 +485,8 @@
     var paused = false;
     wrap.addEventListener("pointerdown", function () { paused = true; });
     setInterval(function () {
-      if (paused || !list.length || document.hidden) return;
-      idx = (idx + 1) % list.length;
+      if (paused || !bannersQtd || document.hidden) return;
+      idx = (idx + 1) % bannersQtd;
       wrap.scrollTo({ left: idx * (wrap.clientWidth + 12), behavior: "smooth" });
     }, 5000);
   }
@@ -974,7 +973,7 @@
       home.appendChild(a);
     }
   }
-  $("recadoForm").addEventListener("submit", function (e) {
+  $("recadoForm").onsubmit = (function (e) {
     e.preventDefault();
     var f = e.target;
     var msg = "RECADO PARA O MURAL\nNome: " + f.elements.nome.value.trim() + "\nCidade: " + f.elements.cidade.value.trim() + "\n\n" + f.elements.texto.value.trim();
@@ -1034,7 +1033,7 @@
     $("cidadeTxt").textContent = "Pontal FM Linhares · " + ((K.sobre && K.sobre.cidade) || "Linhares - ES") + " · Rádio online 24 horas";
   }
 
-  $("contatoForm").addEventListener("submit", function (e) {
+  $("contatoForm").onsubmit = (function (e) {
     e.preventDefault();
     var f = e.target;
     var via = (e.submitter && e.submitter.dataset.via) || "whats";
@@ -1118,5 +1117,14 @@
   pollMeta();
   setState("idle", "Toque para ouvir");
   route();
+
+  // o que o painel salvar aparece aqui sem precisar recarregar
+  window.PontalOnline.acompanhar(function (novo) {
+    K = novo;
+    renderNews(); renderPodcasts(); renderGallery(); renderWall(); renderEvents();
+    renderTeam(); renderAbout(); renderBanners(); renderOffers(); renderRaffle();
+    var p = (location.hash.replace(/^#\/?/, "") || "").split("/");
+    if (p[0] === "noticia") renderArticle(p[1]);
+  });
   track("abriu_app");
 })();

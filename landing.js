@@ -140,17 +140,22 @@
     });
   }
 
-  // ---------- banners (mesma lista do app: conteudo.js / painel) ----------
+  // ---------- banners (os mesmos do app: o que o painel salvou) ----------
+  var conteudo = window.PontalOnline.inicial();
+  var wrap = $("carousel"), dots = $("carouselDots");
+  var qtd = 0, idx = 0, parado = false;
+  function porTela() { var b = wrap.firstElementChild; return b ? Math.max(1, Math.round(wrap.clientWidth / b.offsetWidth)) : 1; }
+  function paginas() { return Math.max(1, qtd - porTela() + 1); }
+  function atualizaDots() {
+    var n = paginas();
+    dots.hidden = n < 2;
+    Array.prototype.forEach.call(dots.children, function (d, i) { d.style.display = i < n ? "" : "none"; });
+  }
   function banners() {
-    // igual ao app: se o painel deste aparelho tiver uma prévia salva, ela vale aqui também
-    var K = window.RADIO_CONTEUDO || {};
-    try {
-      var salvo = JSON.parse(localStorage.getItem("pontal-conteudo") || "null");
-      if (salvo && salvo.banners) K = Object.assign({}, K, salvo);
-    } catch (e) { /* ignora */ }
-    var lista = (K.banners || []).filter(function (b) { return b.ativo; });
-    if (!lista.length) return;
-    var wrap = $("carousel"), dots = $("carouselDots");
+    var lista = (conteudo.banners || []).filter(function (b) { return b.ativo; });
+    wrap.innerHTML = ""; dots.innerHTML = ""; wrap.scrollLeft = 0; idx = 0;
+    qtd = lista.length;
+    $("banners").hidden = !qtd;
     lista.forEach(function (b, i) {
       var a = document.createElement("a");
       a.className = "banner" + (b.imagem ? " has-img" : "");
@@ -176,35 +181,26 @@
       wrap.appendChild(a);
       var d = document.createElement("span"); if (i === 0) d.className = "on"; dots.appendChild(d);
     });
-    wrap.classList.toggle("solo", lista.length === 1);
-    $("banners").hidden = false;
-    // pontinhos e troca automática a cada 5 segundos
-    function porTela() { var b = wrap.firstElementChild; return b ? Math.max(1, Math.round(wrap.clientWidth / b.offsetWidth)) : 1; }
-    function paginas() { return Math.max(1, lista.length - porTela() + 1); }
-    function atualizaDots() {
-      var n = paginas();
-      dots.hidden = n < 2;
-      Array.prototype.forEach.call(dots.children, function (d, i) { d.style.display = i < n ? "" : "none"; });
-    }
-    var idx = 0, parado = false;
-    wrap.addEventListener("scroll", function () {
-      var b = wrap.firstElementChild; if (!b) return;
-      idx = Math.round(wrap.scrollLeft / (b.offsetWidth + 16));
-      Array.prototype.forEach.call(dots.children, function (d, i) { d.className = i === idx ? "on" : ""; });
-    }, { passive: true });
-    wrap.addEventListener("pointerenter", function () { parado = true; });
-    wrap.addEventListener("pointerleave", function () { parado = false; });
-    wrap.addEventListener("touchstart", function () { parado = true; }, { passive: true });
-    window.addEventListener("resize", atualizaDots);
+    wrap.classList.toggle("solo", qtd === 1);
     atualizaDots();
-    setInterval(function () {
-      var n = paginas();
-      if (parado || n < 2 || document.hidden) return;
-      idx = (idx + 1) % n;
-      var b = wrap.firstElementChild;
-      wrap.scrollTo({ left: idx * (b.offsetWidth + 16), behavior: "smooth" });
-    }, 5000);
   }
+  // pontinhos e troca automática a cada 5 segundos (ligados uma vez só)
+  wrap.addEventListener("scroll", function () {
+    var b = wrap.firstElementChild; if (!b) return;
+    idx = Math.round(wrap.scrollLeft / (b.offsetWidth + 16));
+    Array.prototype.forEach.call(dots.children, function (d, i) { d.className = i === idx ? "on" : ""; });
+  }, { passive: true });
+  wrap.addEventListener("pointerenter", function () { parado = true; });
+  wrap.addEventListener("pointerleave", function () { parado = false; });
+  wrap.addEventListener("touchstart", function () { parado = true; }, { passive: true });
+  window.addEventListener("resize", atualizaDots);
+  setInterval(function () {
+    var n = paginas();
+    if (parado || n < 2 || document.hidden) return;
+    idx = (idx + 1) % n;
+    var b = wrap.firstElementChild;
+    wrap.scrollTo({ left: idx * (b.offsetWidth + 16), behavior: "smooth" });
+  }, 5000);
 
   // ---------- notícias (mesmo arquivo que o robô atualiza para o app) ----------
   function haQuanto(iso) {
@@ -281,6 +277,7 @@
   setInterval(renderGrade, 60000);
   setBotoes();
   banners();
+  window.PontalOnline.acompanhar(function (novo) { conteudo = novo; banners(); });
   pollMeta();
   noticias();
 })();

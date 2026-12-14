@@ -23,6 +23,10 @@ window.RADIO_CONFIG = {
   whatsapp: "5527996956874",
   mensagemWhatsapp: "Olá, Pontal FM! Quero pedir uma música: ",
 
+  // Endereço do servidor da rádio (Render). É de onde o site e o app pegam o
+  // que o painel salvou. Deixe "" para usar só o arquivo conteudo.js.
+  api: "",
+
   instagram: "https://www.instagram.com/pontalfmlinhares/",
   facebook: "https://www.facebook.com/profile.php?id=61593416284521",
   site: "https://www.pontalfmlinhares.audiohd.com.br/",

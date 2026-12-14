@@ -2,6 +2,7 @@
   "use strict";
 
   var C = window.RADIO_CONFIG;
+  var NUVEM = !!(window.PontalNuvem && window.PontalNuvem.ligada);   // salva direto no servidor
   var ORIGINAL = JSON.parse(JSON.stringify(window.RADIO_CONTEUDO));
   var K = loadConteudo();
 
@@ -551,7 +552,7 @@
     g.appendChild(kpi({ label: "A receber", kind: "manual", value: money.format(soma(receber)), foot: "Pendentes e atrasados" }).el);
     g.appendChild(kpi({ label: "Em atraso", kind: "manual", value: money.format(soma(atras)), foot: atras.map(function (a) { return a.empresa; }).join(", ") || "Nenhum" }).el);
 
-    var tc = card({ title: "Contratos e pagamentos", desc: "Empresas locais que pagam para divulgar no app e na rádio · fica salvo neste navegador", kind: "manual", span: 12 });
+    var tc = card({ title: "Contratos e pagamentos", desc: "Empresas locais que pagam para divulgar no app e na rádio · " + (NUVEM ? "fica salvo no banco da rádio" : "fica salvo neste navegador"), kind: "manual", span: 12 });
     if (!A.length) semDados(tc.body, "Nenhum anunciante cadastrado ainda. Use o formulário abaixo para adicionar o primeiro.");
     else {
       tc.body.appendChild(table([
@@ -602,9 +603,9 @@
   PAGES.publicidade = function (g) {
     var bar = h("section", { class: "card span-12" }, [
       h("div", { class: "card-head" }, [
-        h("div", null, [h("h2", { text: "Publicar alterações" }), h("p", { text: "As mudanças valem neste navegador na hora. Para todos os ouvintes, baixe o arquivo e envie para o site do app (ou peça para o Claude publicar)." })]),
+        h("div", null, [h("h2", { text: NUVEM ? "Salvo direto no site" : "Publicar alterações" }), h("p", { text: NUVEM ? "Tudo o que você muda aqui vai sozinho para o site e o aplicativo. Veja o aviso “Tudo salvo” no canto da tela." : "As mudanças valem neste navegador na hora. Para todos os ouvintes, baixe o arquivo e envie para o site do app (ou peça para o Claude publicar)." })]),
         h("div", { class: "card-tools" }, [
-          h("button", { class: "btn", type: "button", onclick: function () { if (confirm("Voltar ao conteúdo original? Suas edições neste navegador serão descartadas.")) { K = JSON.parse(JSON.stringify(ORIGINAL)); saveConteudo(); renderPage("publicidade"); } } }, ["Restaurar original"]),
+          NUVEM ? null : h("button", { class: "btn", type: "button", onclick: function () { if (confirm("Voltar ao conteúdo original? Suas edições neste navegador serão descartadas.")) { K = JSON.parse(JSON.stringify(ORIGINAL)); saveConteudo(); renderPage("publicidade"); } } }, ["Restaurar original"]),
           h("button", { class: "btn btn-primary", type: "button", onclick: exportConteudo }, [icon("download"), "Baixar conteudo.js"])
         ])
       ])
@@ -730,8 +731,8 @@
   function publishBar() {
     return h("section", { class: "card span-12" }, [
       h("div", { class: "card-head" }, [
-        h("div", null, [h("h2", { text: "Publicar alterações" }), h("p", { text: "As mudanças aparecem na hora neste navegador. Para valer no site de todos, baixe o arquivo e envie para o site (ou peça para o Claude publicar)." })]),
-        h("div", { class: "card-tools" }, [h("button", { class: "btn btn-primary", type: "button", onclick: exportConteudo }, [icon("download"), "Baixar conteudo.js"])])
+        h("div", null, [h("h2", { text: NUVEM ? "Salvo direto no site" : "Publicar alterações" }), h("p", { text: NUVEM ? "Tudo o que você muda aqui vai sozinho para o site e o aplicativo. Veja o aviso “Tudo salvo” no canto da tela." : "As mudanças aparecem na hora neste navegador. Para valer no site de todos, baixe o arquivo e envie para o site (ou peça para o Claude publicar)." })]),
+        h("div", { class: "card-tools" }, [h("button", { class: "btn" + (NUVEM ? "" : " btn-primary"), type: "button", onclick: exportConteudo }, [icon("download"), NUVEM ? "Baixar cópia" : "Baixar conteudo.js"])])
       ])
     ]);
   }
