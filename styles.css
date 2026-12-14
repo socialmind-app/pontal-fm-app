@@ -727,6 +727,9 @@ body::before {
 .plan h3 { font-size: 17px; font-weight: 800; }
 .plan p { font-size: 14px; color: var(--text-2); line-height: 1.5; }
 .plan ul { margin: 4px 0 0; padding-left: 18px; color: var(--text-2); font-size: 13px; line-height: 1.7; }
+.plan .plan-cta { margin-top: auto; align-self: flex-start; display: inline-flex; gap: 8px; align-items: center; }
+.plan .plan-cta .i { width: 18px; height: 18px; fill: currentColor; stroke: none; color: #25d366; }
+.plan ul { margin-bottom: 8px; }
 
 /* menu "Mais" */
 .menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

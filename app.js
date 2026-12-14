@@ -562,13 +562,13 @@
       a.style.background = "linear-gradient(135deg," + b.cores[0] + "," + b.cores[1] + ")";
       if (b.imagem) a.appendChild(coverImg(b.imagem, "banner-img"));
       if (b.link === "anuncie") {
-        a.href = whatsLink("Olá! Quero anunciar na Pontal FM.");
+        a.href = "#/anuncie";            // primeiro mostra os tipos de anúncio; o WhatsApp vem depois
       } else if (b.link) {
         a.href = b.link;
+        a.target = "_blank"; a.rel = "noopener";
       } else {
         a.href = "#";
       }
-      a.target = "_blank"; a.rel = "noopener";
       a.addEventListener("click", function (e) {
         track("banner_clique", { id: b.id });
         if (a.getAttribute("href") === "#") { e.preventDefault(); toast(b.anunciante + " — " + b.texto); }
@@ -1159,10 +1159,10 @@
   });
 
   var PLANOS = [
-    { icone: "image", titulo: "Banner no site e no app", texto: "Sua marca no carrossel da tela inicial, com link para seu WhatsApp ou site.", itens: ["Aparece para todos que abrem o app", "Relatório de exibições e cliques"] },
+    { icone: "image", titulo: "Banner no site e no app", texto: "Sua marca no carrossel da tela inicial, com link para seu WhatsApp ou site.", itens: ["Aparece para todos que abrem o app e o site", "Com a foto do seu produto ou da sua loja"] },
     { icone: "volume", titulo: "Spot em áudio", texto: "Seu comercial toca na rádio e antes do ao vivo no app.", itens: ["Gravação do spot com a voz da rádio", "Inserções ao longo da programação"] },
     { icone: "mic", titulo: "Patrocínio de programa", texto: "“Oferecimento” do seu programa favorito, citado pelo locutor.", itens: ["Nome no player e na programação", "Chamadas ao vivo"] },
-    { icone: "tag", titulo: "Oferta exclusiva", texto: "Cupom de desconto para os ouvintes, com contagem de uso.", itens: ["Vitrine na aba Ofertas", "Botão direto para seu WhatsApp"] }
+    { icone: "tag", titulo: "Oferta exclusiva", texto: "Cupom de desconto só para quem ouve a Pontal.", itens: ["Vitrine na aba Ofertas", "Botão direto para seu WhatsApp"] }
   ];
   function renderPlans() {
     var box = $("plans"); box.innerHTML = "";
@@ -1174,6 +1174,14 @@
       c.appendChild(el("p", null, p.texto));
       var ul = el("ul"); p.itens.forEach(function (i) { ul.appendChild(el("li", null, i)); });
       c.appendChild(ul);
+      // cada tipo tem seu botão: a mensagem já chega dizendo o que a empresa quer
+      var go = el("a", "btn btn-ghost plan-cta");
+      go.href = whatsLink("Olá, Pontal FM! Quero anunciar minha empresa com: " + p.titulo + ". Pode me passar os valores?");
+      go.target = "_blank"; go.rel = "noopener";
+      go.appendChild(icon("whats"));
+      go.appendChild(document.createTextNode("Quero esse"));
+      go.addEventListener("click", function () { track("anuncie_clique", { plano: p.titulo }); });
+      c.appendChild(go);
       box.appendChild(c);
     });
   }
