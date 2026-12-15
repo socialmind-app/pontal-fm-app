@@ -2,9 +2,10 @@
 
 Site oficial e app (PWA) da **Pontal FM Linhares**, rádio online de Linhares (ES). *Na sua sintonia.*
 
-- **Site e app do ouvinte (endereço principal):** `index.html` + `landing.css` + `landing.js` — apresenta a rádio, mostra os banners (cadastrados no painel), toca ao vivo, mostra a música com capa, a programação de hoje, as últimas notícias, o anuncie e ensina a instalar. É ele que se instala no celular: quem abre pelo ícone instalado cai nesta mesma página.
-- **App completo:** `app.html` (endereço `/app`) — player, programação, notícias, podcasts, ofertas, sorteios, eventos, recados, equipe, contato e anuncie. Os botões "Abrir o app" do site levam para ele.
-- **Tocando agora e capa do disco:** `musica.js` — usado pelo site e pelo app.
+- **Site e app do ouvinte (endereço principal):** `index.html` + `landing.css` + `landing.js` — apresenta a rádio, mostra os banners (cadastrados no painel), toca ao vivo (com o spot do anunciante antes, quando estiver ligado), mostra a música com capa, a programação de hoje, as últimas notícias, a seção "Tudo da Pontal", o anuncie e ensina a instalar. É ele que se instala no celular: quem abre pelo ícone instalado cai nesta mesma página.
+- **Páginas completas do ouvinte:** `ouvinte.html` (endereço `/ouvinte`) + `app.js` + `styles.css` — ofertas e sorteios, eventos, recados, podcasts, galeria, equipe, sobre, contato, anuncie, todas as notícias e "Sua conta". Abertas pelos atalhos de "Tudo da Pontal"; o botão "Início" volta para o site.
+- **Entrada da equipe:** `app.html` (endereço `/app`) leva para o painel. Quem ainda tem o ícone do app antigo de ouvinte e abre por ele vai para o site.
+- **Tocando agora e capa do disco:** `musica.js` — usado pelo site e pelas páginas do ouvinte.
 - **App da equipe (painel):** `painel/` — audiência ao vivo do servidor, indicadores, anunciantes, publicidade, conteúdo do site, notificações, sorteios, campanhas e teste de escuta. Pode ser instalado no celular com o ícone "Pontal Equipe" (`painel/manifest.webmanifest`, ícones em `painel/icones/`).
 
 ## Onde mudar cada coisa

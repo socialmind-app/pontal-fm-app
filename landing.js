@@ -60,8 +60,20 @@
     if (!song) mostrar();
   }
 
-  // ---------- player ----------
-  var audio = null, tocando = false, carregando = false;
+  // ---------- player (com o spot do anunciante antes do ao vivo, igual ao app) ----------
+  var audio = null, tocando = false, carregando = false, modo = "live";
+  function spotDaVez() {
+    var ad = conteudo && conteudo.audioAnuncio;
+    if (!ad || !ad.ativo || !ad.arquivo) return null;
+    var ultimo = 0;
+    try { ultimo = parseInt(localStorage.getItem("pontal-ultimo-spot") || "0", 10); } catch (e) { /* sem memória */ }
+    return Date.now() - ultimo > (ad.intervaloMinutos || 30) * 60000 ? ad : null;
+  }
+  function aoVivo() {
+    modo = "live"; carregando = true; setBotoes();
+    audio.src = C.stream;
+    audio.play().catch(function () { carregando = false; setBotoes(); });
+  }
   function setBotoes() {
     $$(".js-play").forEach(function (b) {
       b.querySelector("use").setAttribute("href", tocando || carregando ? "#i-pause" : "#i-play");
@@ -70,7 +82,8 @@
       b.setAttribute("aria-label", tocando ? "Pausar" : "Ouvir ao vivo");
     });
     document.body.classList.toggle("playing", tocando);
-    $("dockSub").textContent = carregando ? "Conectando..." : tocando ? "Tocando ao vivo" : "Toque para ouvir";
+    $("dockSub").textContent = modo === "ad" && (tocando || carregando) ? "Anúncio · o ao vivo começa já" :
+      carregando ? "Conectando..." : tocando ? "Tocando ao vivo" : "Toque para ouvir";
   }
   function play() {
     if (!audio) {
@@ -79,19 +92,30 @@
       audio.addEventListener("playing", function () { tocando = true; carregando = false; setBotoes(); });
       audio.addEventListener("waiting", function () { carregando = true; setBotoes(); });
       audio.addEventListener("pause", function () { tocando = false; carregando = false; setBotoes(); });
+      audio.addEventListener("ended", function () { if (modo === "ad") aoVivo(); });
       audio.addEventListener("error", function () {
+        if (modo === "ad" && audio.getAttribute("src")) { aoVivo(); return; }   // spot falhou: vai direto ao vivo
         if (!carregando && !tocando) return;
         tocando = false; carregando = false; setBotoes();
         toast("Não foi possível conectar agora. Tente de novo em instantes.");
       });
     }
+    var ad = spotDaVez();
+    if (ad) {
+      modo = "ad";
+      try { localStorage.setItem("pontal-ultimo-spot", String(Date.now())); } catch (e) { /* sem memória */ }
+      audio.src = ad.arquivo;
+    } else {
+      modo = "live";
+      audio.src = C.stream;   // ao tirar o src na pausa, o play seguinte volta para o ao vivo
+    }
     carregando = true; setBotoes();
-    audio.src = C.stream;   // ao tirar o src na pausa, o play seguinte volta para o ao vivo
     audio.play().catch(function () { carregando = false; setBotoes(); });
     pollMeta();
   }
   function pause() {
     if (!audio) return;
+    modo = "live";
     audio.pause(); audio.removeAttribute("src"); audio.load();
     tocando = false; carregando = false; setBotoes();
   }
@@ -169,7 +193,7 @@
       }
       if (b.link === "anuncie") a.href = "#anuncie";
       else if (b.link) { a.href = b.link; a.target = "_blank"; a.rel = "noopener"; }
-      else a.href = "app.html";
+      else a.href = "ouvinte.html";
       var top = document.createElement("div");
       var sp = document.createElement("span"); sp.className = "sp";
       sp.textContent = b.link === "anuncie" ? "Pontal FM" : "Patrocinado · " + (b.anunciante || "");
@@ -244,7 +268,10 @@
   if (ios) $("stepsAndroid").hidden = true;
   if (android) $("stepsIos").hidden = true;
   // quem já abriu pelo ícone instalado não precisa ver o "Como instalar"
-  if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) $("instalar").hidden = true;
+  if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
+    $("instalar").hidden = true;
+    $$(".js-baixar").forEach(function (b) { b.hidden = true; });
+  }
   var pedidoInstalar = null;
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault(); pedidoInstalar = e;
@@ -274,12 +301,19 @@
   $("ano").textContent = new Date().getFullYear();
   if (!C.whatsapp) { $("adWhats").hidden = true; $("ftWhats").hidden = true; }
 
+  // ---------- Tudo da Pontal: mostra o sorteio quando tem ----------
+  function tiles() {
+    var s = conteudo.sorteio;
+    $("tileSorteio").textContent = s && s.ativo && s.titulo ? "Sorteio: " + s.titulo : "Cupons do comércio e prêmios";
+  }
+
   // ---------- início ----------
   renderGrade();
   setInterval(renderGrade, 60000);
   setBotoes();
   banners();
-  window.PontalOnline.acompanhar(function (novo) { conteudo = novo; banners(); });
+  tiles();
+  window.PontalOnline.acompanhar(function (novo) { conteudo = novo; banners(); tiles(); });
   pollMeta();
   noticias();
 })();

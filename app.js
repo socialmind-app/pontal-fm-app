@@ -1089,7 +1089,8 @@
     side.innerHTML = ""; grid.innerHTML = "";
     SECOES.forEach(function (s) {
       if (s.sep) { side.appendChild(el("div", "sep")); return; }
-      var a = el("a"); a.href = "#/" + s.id; a.dataset.sec = s.id;
+      // "Início" volta para o site da rádio (a página principal)
+      var a = el("a"); a.href = s.id === "inicio" ? "./" : "#/" + s.id; a.dataset.sec = s.id;
       a.appendChild(icon(s.icone)); a.appendChild(document.createTextNode(s.nome));
       side.appendChild(a);
       if (s.desc) {

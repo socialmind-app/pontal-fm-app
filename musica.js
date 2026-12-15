@@ -1,6 +1,6 @@
 // =====================================================================
 //  Pontal FM — "Tocando agora" e capa do disco
-//  Usado pelo app (app.html) e pela página de entrada (index.html).
+//  Usado pelo app (ouvinte.html) e pela página de entrada (index.html).
 //  Lê o nome da música mandado pela rádio e procura a capa no catálogo
 //  público do iTunes. Só aceita a capa se artista E música baterem.
 // =====================================================================
