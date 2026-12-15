@@ -59,7 +59,7 @@ window.RADIO_CONFIG = {
       { inicio: "02:00", fim: "04:00", programa: "Pontal Madrugada Rock" },
       { inicio: "04:00", fim: "06:00", programa: "Sabadão Sertanejo" },
       { inicio: "06:00", fim: "08:00", programa: "Pontal Gospel Manhã" },
-      { inicio: "08:00", fim: "12:00", programa: "Sabadão Pontal" },
+      { inicio: "08:00", fim: "12:00", programa: "Sabadaço Pontal" },
       { inicio: "13:00", fim: "16:00", programa: "Pontal Musical" },
       { inicio: "16:00", fim: "19:00", programa: "Pontal Chicleteiro" },
       { inicio: "19:00", fim: "21:00", programa: "Serestão da Pontal" },
