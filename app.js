@@ -459,6 +459,16 @@
         track("banner_clique", { id: b.id });
         if (a.getAttribute("href") === "#") { e.preventDefault(); toast(b.anunciante + " — " + b.texto); }
       });
+      if (b.arte) {                      // só a arte do patrocinador, sem texto por cima
+        a.className = "banner so-arte"; a.style.background = "#0b1224";
+        a.setAttribute("aria-label", b.anunciante || "Patrocinador");
+        a.appendChild(coverImg(b.arte, "arte-fundo"));
+        var art = coverImg(b.arte, "arte"); art.alt = b.anunciante || ""; a.appendChild(art);
+        wrap.appendChild(a);
+        dots.appendChild(el("span", i === 0 ? "on" : ""));
+        track("banner_exibicao", { id: b.id });
+        return;
+      }
       var sp = el("span", "sp", b.link === "anuncie" ? "Pontal FM" : "Patrocinado · " + b.anunciante);
       if (K.demo && b.link !== "anuncie") sp.appendChild(demoTag());
       var top = el("div");

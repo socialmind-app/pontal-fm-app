@@ -194,6 +194,18 @@
       if (b.link === "anuncie") a.href = "#anuncie";
       else if (b.link) { a.href = b.link; a.target = "_blank"; a.rel = "noopener"; }
       else a.href = "ouvinte.html";
+      if (b.arte) {                      // só a arte do patrocinador, sem texto por cima
+        a.className = "banner so-arte"; a.style.background = "#0b1224";
+        a.setAttribute("aria-label", b.anunciante || "Patrocinador");
+        ["arte-fundo", "arte"].forEach(function (cls) {
+          var im = document.createElement("img");
+          im.className = cls; im.alt = cls === "arte" ? (b.anunciante || "") : ""; im.loading = "lazy"; im.decoding = "async";
+          im.src = b.arte; a.appendChild(im);
+        });
+        wrap.appendChild(a);
+        var d0 = document.createElement("span"); if (i === 0) d0.className = "on"; dots.appendChild(d0);
+        return;
+      }
       var top = document.createElement("div");
       var sp = document.createElement("span"); sp.className = "sp";
       sp.textContent = b.link === "anuncie" ? "Pontal FM" : "Patrocinado · " + (b.anunciante || "");

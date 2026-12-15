@@ -21,21 +21,24 @@ window.RADIO_CONTEUDO = {
       titulo: "Proteção completa para seu veículo",
       texto: "Furto, roubo, colisão e assistência 24h",
       botao: "Falar no WhatsApp", link: "https://wa.me/5527999332082",
-      cores: ["#0f5132", "#1c8c4e"], ativo: true
+      cores: ["#0f5132", "#1c8c4e"], arte: "assets/anunciantes/autoguia.jpg",
+      ativo: true
     },
     {
       id: "b-meuguia", anunciante: "Meu Guia Cidade",
       titulo: "Tudo de Linhares em um só lugar",
       texto: "Empresas, serviços e contatos da cidade",
       botao: "Conhecer o guia", link: "https://www.meuguiacidade.com.br/",
-      cores: ["#0e2a47", "#1f8fd8"], ativo: true
+      cores: ["#0e2a47", "#1f8fd8"], arte: "assets/anunciantes/meu-guia-cidade.jpg",
+      ativo: true
     },
     {
       id: "b-ferrovelho", anunciante: "Ferro Velho WF",
       titulo: "Ferro velho com busca a domicílio",
       texto: "Chame no WhatsApp que a gente busca",
       botao: "Falar no WhatsApp", link: "https://wa.me/5527996997278",
-      cores: ["#2b2f8f", "#e5262b"], ativo: true
+      cores: ["#2b2f8f", "#e5262b"], arte: "assets/anunciantes/ferro-velho-wf.jpg",
+      ativo: true
     }
   ],
 
