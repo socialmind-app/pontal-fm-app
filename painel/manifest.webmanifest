@@ -1,0 +1,17 @@
+{
+  "name": "Pontal FM Equipe",
+  "short_name": "Pontal Equipe",
+  "description": "Painel da equipe da Pontal FM Linhares: audiência, conteúdo do app, anunciantes e sorteios.",
+  "lang": "pt-BR",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0a1026",
+  "theme_color": "#0a1026",
+  "icons": [
+    { "src": "icones/equipe-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/equipe-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/equipe-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

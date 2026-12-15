@@ -308,6 +308,13 @@ body::before {
 .advertise span { flex: 1; display: flex; flex-direction: column; }
 .advertise small { color: var(--text-2); font-size: 12px; margin-top: 2px; }
 .chev { color: var(--text-3); width: 18px; height: 18px; }
+.install-card {
+  width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  background: linear-gradient(135deg, rgba(255, 122, 26, .22), rgba(240, 78, 12, .14));
+  border-color: rgba(255, 122, 26, .4);
+}
+.install-card > .i:first-child { color: var(--orange); }
+.install-card[hidden] { display: none; }
 
 /* ---------- programação ---------- */
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 16px; padding: 0 16px; }

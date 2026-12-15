@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pontal FM Linhares · Na sua sintonia</title>
+  <meta name="description" content="Pontal FM Linhares: ouça ao vivo, 24 horas, de qualquer lugar. Baixe o app grátis, peça sua música, veja a programação, notícias e ofertas para ouvintes.">
+  <meta name="theme-color" content="#070b18">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Pontal FM Linhares · Na sua sintonia">
+  <meta property="og:description" content="Ouça ao vivo, peça sua música e baixe o app grátis da Pontal FM.">
+  <meta property="og:image" content="assets/logo-800.jpg">
+  <meta property="og:locale" content="pt_BR">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Pontal FM">
+  <script>
+    // quem abre pelo app instalado vai direto para o app
+    if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) location.replace("./");
+  </script>
+  <link rel="stylesheet" href="landing.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="5.5" y="4" width="4.5" height="16" rx="1.4"/><rect fill="currentColor" stroke="none" x="14" y="4" width="4.5" height="16" rx="1.4"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></symbol>
+      <symbol id="i-whats" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.8-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></symbol>
+      <symbol id="i-insta" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></symbol>
+      <symbol id="i-face" viewBox="0 0 24 24"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+      <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/></symbol>
+      <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+      <symbol id="i-news" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/></symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
+      <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v9H5v-9"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+      <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4M12 2v13"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></symbol>
+      <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- ===== Topo ===== -->
+  <header class="top" id="top">
+    <div class="wrap top-in">
+      <a class="brand" href="#inicio" aria-label="Pontal FM Linhares, início">
+        <img src="assets/icon-192.png" alt="" width="40" height="40">
+        <span><b>Pontal FM</b><small>Linhares · ES</small></span>
+      </a>
+      <nav class="menu" aria-label="Seções">
+        <a href="#programacao">Programação</a>
+        <a href="#app">O app</a>
+        <a href="#noticias">Notícias</a>
+        <a href="#anuncie">Anuncie</a>
+        <a href="#contato">Contato</a>
+      </nav>
+      <a class="btn btn-sm btn-orange" href="app.html">Abrir o app</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===== Hero ===== -->
+    <section class="hero" id="inicio">
+      <div class="glow g1"></div><div class="glow g2"></div>
+      <div class="wrap hero-in">
+        <div class="hero-txt">
+          <span class="live-pill"><span class="dot"></span>Ao vivo agora · 24 horas</span>
+          <h1>A voz que abraça <span class="hl">Linhares</span>.</h1>
+          <p class="lead">Música boa o dia inteiro, notícias da nossa região e promoções para quem é ouvinte. Ouça aqui mesmo ou leve a Pontal no celular, de graça.</p>
+          <div class="hero-cta">
+            <button class="btn btn-orange btn-lg js-play" type="button"><svg class="i"><use href="#i-play"/></svg><span>Ouvir agora</span></button>
+            <a class="btn btn-ghost btn-lg" href="#app"><svg class="i"><use href="#i-download"/></svg>Baixar o app</a>
+          </div>
+          <p class="on-air">No ar: <b id="onAirName">Pontal FM</b> <span id="onAirTime"></span></p>
+        </div>
+
+        <!-- celular com o "tocando agora" de verdade -->
+        <div class="phone" aria-label="Tocando agora na Pontal FM">
+          <div class="phone-screen">
+            <div class="ph-top"><span>Tocando agora</span><span class="badge-live"><span class="dot"></span>AO VIVO</span></div>
+            <div class="ph-art"><img id="npArt" src="assets/icon-512.png" alt="Capa do disco"></div>
+            <div class="ph-song">
+              <b id="npTitle">Pontal FM Linhares</b>
+              <span id="npArtist">na sua sintonia.</span>
+            </div>
+            <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <button class="ph-play js-play" type="button" aria-label="Ouvir ao vivo"><svg class="i"><use href="#i-play"/></svg></button>
+            <p class="ph-prog" id="npProg">Pontal FM · na sua sintonia.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Banners (os mesmos do app, cadastrados no painel) ===== -->
+    <section class="ads" id="banners" aria-label="Patrocinadores" hidden>
+      <div class="wrap">
+        <div class="carousel" id="carousel"></div>
+        <div class="dots" id="carouselDots" hidden></div>
+      </div>
+    </section>
+
+    <!-- ===== Programação ===== -->
+    <section class="sec" id="programacao">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="kicker">Programação de hoje</span>
+          <h2>Tem Pontal pra toda hora</h2>
+        </div>
+        <ol class="grade" id="grade"></ol>
+      </div>
+    </section>
+
+    <!-- ===== App ===== -->
+    <section class="sec sec-app" id="app">
+      <div class="wrap app-in">
+        <div class="app-txt">
+          <span class="kicker">Aplicativo grátis</span>
+          <h2>Leve a Pontal no bolso</h2>
+          <p class="lead">Instala em segundos, direto daqui. Não precisa de loja e não ocupa espaço no celular.</p>
+          <ul class="feats">
+            <li><span class="fi"><svg class="i"><use href="#i-lock"/></svg></span><div><b>Ouve com a tela apagada</b><small>A rádio continua tocando enquanto você usa outros apps.</small></div></li>
+            <li><span class="fi"><svg class="i"><use href="#i-whats"/></svg></span><div><b>Peça sua música</b><small>Manda o pedido direto pro WhatsApp da rádio.</small></div></li>
+            <li><span class="fi"><svg class="i"><use href="#i-music"/></svg></span><div><b>Sabe o que está tocando</b><small>Nome da música, do cantor e a capa do disco.</small></div></li>
+            <li><span class="fi"><svg class="i"><use href="#i-news"/></svg></span><div><b>Notícias da região</b><small>Linhares e Espírito Santo, atualizadas o dia todo.</small></div></li>
+            <li><span class="fi"><svg class="i"><use href="#i-tag"/></svg></span><div><b>Ofertas para ouvintes</b><small>Cupons e descontos do comércio local.</small></div></li>
+            <li><span class="fi"><svg class="i"><use href="#i-gift"/></svg></span><div><b>Sorteios e promoções</b><small>Participe e concorra a prêmios da Pontal.</small></div></li>
+          </ul>
+        </div>
+
+        <div class="install" id="instalar">
+          <h3>Como instalar</h3>
+          <button class="btn btn-orange btn-block" id="btnInstall" type="button" hidden><svg class="i"><use href="#i-download"/></svg>Instalar o app agora</button>
+          <div class="steps" id="stepsAndroid">
+            <p class="os">Android</p>
+            <ol>
+              <li>Toque em <b>Abrir o app</b> aqui embaixo.</li>
+              <li>No menu do navegador <svg class="i inl"><use href="#i-dots"/></svg>, toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li>
+              <li>Pronto! O ícone da Pontal aparece no seu celular.</li>
+            </ol>
+          </div>
+          <div class="steps" id="stepsIos">
+            <p class="os">iPhone</p>
+            <ol>
+              <li>Abra este site no <b>Safari</b> e toque em <b>Abrir o app</b>.</li>
+              <li>Toque em <b>Compartilhar</b> <svg class="i inl"><use href="#i-share"/></svg> e depois em <b>Adicionar à Tela de Início</b> <svg class="i inl"><use href="#i-plus"/></svg>.</li>
+              <li>Pronto! O ícone da Pontal aparece no seu celular.</li>
+            </ol>
+          </div>
+          <a class="btn btn-ghost btn-block" href="app.html">Abrir o app <svg class="i"><use href="#i-right"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Notícias ===== -->
+    <section class="sec" id="noticias" hidden>
+      <div class="wrap">
+        <div class="sec-head row">
+          <div>
+            <span class="kicker">Fique por dentro</span>
+            <h2>Últimas notícias</h2>
+          </div>
+          <a class="more" href="app.html#/noticias">Ver todas no app <svg class="i"><use href="#i-right"/></svg></a>
+        </div>
+        <div class="news" id="news"></div>
+        <p class="news-note" id="newsNote"></p>
+      </div>
+    </section>
+
+    <!-- ===== Anuncie ===== -->
+    <section class="sec" id="anuncie">
+      <div class="wrap">
+        <div class="ad-box">
+          <div class="ad-txt">
+            <span class="kicker light">Para empresas</span>
+            <h2>Sua marca na Pontal FM</h2>
+            <p>Fale com quem ouve a rádio todo dia em Linhares e região: na programação, no site e no aplicativo.</p>
+            <div class="ad-cta">
+              <a class="btn btn-white btn-lg" href="app.html#/anuncie">Ver os planos</a>
+              <a class="btn btn-outline-white btn-lg" id="adWhats" href="#" target="_blank" rel="noopener"><svg class="i"><use href="#i-whats"/></svg>Falar no WhatsApp</a>
+            </div>
+          </div>
+          <ul class="ad-plans">
+            <li><svg class="i"><use href="#i-image"/></svg><b>Banner no site e no app</b></li>
+            <li><svg class="i"><use href="#i-volume"/></svg><b>Spot em áudio</b></li>
+            <li><svg class="i"><use href="#i-mic"/></svg><b>Patrocínio de programa</b></li>
+            <li><svg class="i"><use href="#i-tag"/></svg><b>Oferta exclusiva</b></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== Rodapé ===== -->
+  <footer class="foot" id="contato">
+    <div class="wrap foot-in">
+      <div class="foot-brand">
+        <img src="assets/logo-800.jpg" alt="Pontal FM Linhares · na sua sintonia." width="800" height="406" loading="lazy">
+        <p id="frase"></p>
+      </div>
+      <div class="foot-col">
+        <h4>Fale com a rádio</h4>
+        <a id="ftWhats" href="#" target="_blank" rel="noopener"><svg class="i"><use href="#i-whats"/></svg>WhatsApp</a>
+        <a id="ftInsta" href="#" target="_blank" rel="noopener"><svg class="i"><use href="#i-insta"/></svg>Instagram</a>
+        <a id="ftFace" href="#" target="_blank" rel="noopener"><svg class="i"><use href="#i-face"/></svg>Facebook</a>
+        <a id="ftMail" href="#"><svg class="i"><use href="#i-mail"/></svg><span id="ftMailTxt">E-mail</span></a>
+        <span class="city"><svg class="i"><use href="#i-pin"/></svg>Linhares · Espírito Santo</span>
+      </div>
+      <div class="foot-col">
+        <h4>Navegue</h4>
+        <a href="app.html">Abrir o app</a>
+        <a href="#programacao">Programação</a>
+        <a href="app.html#/noticias">Notícias</a>
+        <a href="app.html#/ofertas">Ofertas</a>
+        <a href="app.html#/anuncie">Anuncie</a>
+      </div>
+    </div>
+    <p class="copy">© <span id="ano"></span> Pontal FM Linhares · na sua sintonia.</p>
+  </footer>
+
+  <!-- barra fixa no celular -->
+  <div class="dock" id="dock">
+    <button class="dock-play js-play" type="button" aria-label="Ouvir ao vivo"><svg class="i"><use href="#i-play"/></svg></button>
+    <div class="dock-txt"><b id="dockTitle">Pontal FM ao vivo</b><span id="dockSub">Toque para ouvir</span></div>
+    <a class="btn btn-sm btn-orange" href="app.html">Abrir o app</a>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="conteudo.js"></script>
+  <script src="conteudo-online.js"></script>
+  <script src="musica.js"></script>
+  <script src="landing.js"></script>
+</body>
+</html>

@@ -732,21 +732,29 @@
   // ===================================================================
   var deferredPrompt = null;
   var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  // o convite para instalar aparece em "Mais" e também no início (só para quem ainda não instalou)
+  function mostrarInstalar(sim) {
+    $("installRow").hidden = !sim;
+    if ($("installCard")) $("installCard").hidden = !sim;
+  }
   window.addEventListener("beforeinstallprompt", function (e) {
-    e.preventDefault(); deferredPrompt = e; $("installRow").hidden = false;
+    e.preventDefault(); deferredPrompt = e; mostrarInstalar(true);
   });
-  $("installRow").addEventListener("click", function () {
+  function instalar() {
     if (deferredPrompt) {
       deferredPrompt.prompt();
-      deferredPrompt.userChoice.then(function () { deferredPrompt = null; $("installRow").hidden = true; });
+      deferredPrompt.userChoice.then(function () { deferredPrompt = null; mostrarInstalar(false); });
     } else if (isIOS) {
-      toast("Toque em Compartilhar e depois em “Adicionar à Tela de Início”.");
+      toast("No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.");
     }
-  });
-  window.addEventListener("appinstalled", function () { $("installRow").hidden = true; track("app_instalado"); });
+  }
+  $("installRow").addEventListener("click", instalar);
+  if ($("installCard")) $("installCard").addEventListener("click", instalar);
+  window.addEventListener("appinstalled", function () { mostrarInstalar(false); track("app_instalado"); });
   if (isIOS && !standalone) {
-    $("installRow").hidden = false;
+    mostrarInstalar(true);
     $("installTxt").textContent = "Compartilhar › Adicionar à Tela de Início";
+    if ($("installCardTxt")) $("installCardTxt").textContent = "No Safari: Compartilhar › Adicionar à Tela de Início.";
   }
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
