@@ -318,3 +318,7 @@ html.com-tela .dock { display: none !important; }
 .ph-vol .i, .dock-vol .i { width: 18px; height: 18px; flex: none; }
 .dock-vol { flex: none; width: 112px; padding-right: 6px; }
 @media (max-width: 360px) { .dock-vol { width: 84px; } }
+
+/* card "Instalar no celular": ocupa a linha inteira, em destaque */
+.tile.tile-instalar { grid-column: 1 / -1; background: linear-gradient(135deg, rgba(255, 122, 26, .18), rgba(11, 96, 222, .18)); border-color: rgba(255, 122, 26, .35); }
+.tile.tile-instalar[hidden] { display: none; }

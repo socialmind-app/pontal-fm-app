@@ -392,7 +392,17 @@
   // quem já abriu pelo ícone instalado não precisa ver o "Como instalar"
   if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
     $("instalar").hidden = true;
+    $("app").hidden = true;
+    if ($("tileInstalar")) $("tileInstalar").hidden = true;
   }
+  // card "Instalar no celular": rola até o passo a passo (e corrige se a página
+  // mudar de altura no caminho, por causa das imagens que carregam depois)
+  if ($("tileInstalar")) $("tileInstalar").addEventListener("click", function (e) {
+    e.preventDefault();
+    var alvo = $("app");
+    alvo.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(function () { alvo.scrollIntoView({ behavior: "smooth", block: "start" }); }, 700);
+  });
   var pedidoInstalar = null;
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault(); pedidoInstalar = e;
