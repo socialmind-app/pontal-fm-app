@@ -7,9 +7,9 @@
   <meta name="robots" content="noindex">
   <script>
     // /app agora é a entrada da equipe (painel).
-    // Quem instalou o app antigo de ouvinte e abre pelo ícone vai para o site da rádio.
+    // Quem instalou o app de ouvinte e abre pelo ícone vai direto para o app.
     var instalado = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-    location.replace(instalado ? "./" : "painel/");
+    location.replace(instalado ? "ouvinte.html" : "painel/");
   </script>
   <meta http-equiv="refresh" content="0; url=painel/">
 </head>

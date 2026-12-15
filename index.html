@@ -11,6 +11,10 @@
   <meta property="og:description" content="Ouça ao vivo, peça sua música e baixe o app grátis da Pontal FM.">
   <meta property="og:image" content="assets/logo-800.jpg">
   <meta property="og:locale" content="pt_BR">
+  <script>
+    // aberto pelo ícone instalado: vai direto para o app, como antes
+    if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) location.replace("ouvinte.html");
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -68,7 +72,6 @@
         <a href="#anuncie">Anuncie</a>
         <a href="#contato">Contato</a>
       </nav>
-      <a class="btn btn-sm btn-orange js-baixar" href="#app">Baixar o app</a>
     </div>
   </header>
 
@@ -83,7 +86,6 @@
           <p class="lead">Música boa o dia inteiro, notícias da nossa região e promoções para quem é ouvinte. Ouça aqui mesmo ou leve a Pontal no celular, de graça.</p>
           <div class="hero-cta">
             <button class="btn btn-orange btn-lg js-play" type="button"><svg class="i"><use href="#i-play"/></svg><span>Ouvir agora</span></button>
-            <a class="btn btn-ghost btn-lg" href="#app"><svg class="i"><use href="#i-download"/></svg>Baixar o app</a>
           </div>
           <p class="on-air">No ar: <b id="onAirName">Pontal FM</b> <span id="onAirTime"></span></p>
         </div>
@@ -256,7 +258,6 @@
   <div class="dock" id="dock">
     <button class="dock-play js-play" type="button" aria-label="Ouvir ao vivo"><svg class="i"><use href="#i-play"/></svg></button>
     <div class="dock-txt"><b id="dockTitle">Pontal FM ao vivo</b><span id="dockSub">Toque para ouvir</span></div>
-    <a class="btn btn-sm btn-orange js-baixar" href="#app">Baixar o app</a>
   </div>
 
   <div class="toast" id="toast" role="status" hidden></div>

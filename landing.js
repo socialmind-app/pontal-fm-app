@@ -270,7 +270,6 @@
   // quem já abriu pelo ícone instalado não precisa ver o "Como instalar"
   if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
     $("instalar").hidden = true;
-    $$(".js-baixar").forEach(function (b) { b.hidden = true; });
   }
   var pedidoInstalar = null;
   window.addEventListener("beforeinstallprompt", function (e) {
