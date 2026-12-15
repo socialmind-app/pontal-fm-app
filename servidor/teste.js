@@ -84,7 +84,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await pedir("GET", "/api/eu", null, r.corpo.cracha); assert.equal(r.status, 200); assert.equal(r.corpo.nome, "Maria"); console.log("ok  entra com o Google e o painel abre");
   r = await pedir("POST", "/api/entrar", { email: "outra@teste.com", senha: "qualquer" }); assert.equal(r.status, 401); console.log("ok  quem entrou pelo Google não ganha senha sozinho");
 
-  // ---- visitas do site novo + números do site antigo ----
+  // ---- visitas do site ----
   const mandar = async (corpo) => {
     const x = await fetch(base + "/api/visita", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(corpo) });
     return x.status;
@@ -101,37 +101,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   assert.equal(r.status, 200);
   assert.equal(r.corpo.novo.visitantes, 2); assert.equal(r.corpo.novo.visualizacoes, 3); assert.equal(r.corpo.novo.plays, 1);
   assert.equal(r.corpo.novo.online, 3); assert.equal(r.corpo.novo.paginas[0].p, "/"); assert.equal(r.corpo.novo.paginas[0].n, 2);
-  assert.equal(r.corpo.antigo.erro, "sem-login");
   console.log("ok  conta visitantes, telas vistas, plays e quem está online");
-
-  const HTML_ANTIGO = `<div class="panel-heading"> Esta Semana </div>
-    <div class="bar-container"> <div title="19 - Dec 08" rel="tooltip" class="bar-fill " style="height:90%;"></div></div>
-    <div class="bar-container"> <div title="7 - Dec 31" rel="tooltip" class="bar-fill " style="height:30%;"></div></div>
-    <div class="panel-heading"> Estatísticas de hoje </div>
-    <div class="black"> <p class="num">1</p> <p class="desc">Online</p></div>
-    <div class="black"> <p class="num">10</p> <p class="desc">Visitantes</p></div>
-    <div class="black"> <p class="num">12</p> <p class="desc">Visualizações de Páginas</p></div>
-    <div class="black"> <p class="num">1.2</p> <p class="desc">Visualizações por visita</p></div>
-    <div class="black"> <p class="num">90%</p> <p class="desc">Taxa de rejeição</p></div>
-    <div class="panel-heading"> Top páginas </div><div class="stats-list">6<a target="_blank" class="stats-link" href='/'>/</a><br> 2<a target="_blank" class="stats-link" href='/news'>/news</a><br></div>
-    <div class="panel-heading"> Top Referências </div>`;
-  const lido = srv.lerPainelAntigo(HTML_ANTIGO, "2026-12-15");
-  assert.equal(lido.online, 1); assert.equal(lido.visitantes, 10); assert.equal(lido.visualizacoes, 12);
-  assert.equal(lido.porVisita, 1.2); assert.equal(lido.rejeicao, 90);
-  assert.deepEqual(lido.semana, [{ dia: "2026-12-08", visitantes: 19 }, { dia: "2025-12-31", visitantes: 7 }]);
-  assert.deepEqual(lido.paginas, [{ p: "/", n: 6 }, { p: "/news", n: 2 }]);
-  assert.throws(() => srv.lerPainelAntigo("<form>Entrar</form>"));
-  console.log("ok  lê os números do painel antigo (e percebe quando o login falha)");
-
-  process.env.SITE_ANTIGO_USUARIO = "usuario-de-teste"; process.env.SITE_ANTIGO_SENHA = "senha-de-teste";
-  let buscas = 0;
-  srv._trocarBuscarAntigo(async () => { buscas++; return srv.lerPainelAntigo(HTML_ANTIGO, "2026-12-15"); });
-  r = await pedir("GET", "/api/estatisticas", null, cracha); assert.equal(r.corpo.antigo.visitantes, 10);
-  r = await pedir("GET", "/api/estatisticas", null, cracha); assert.equal(buscas, 1); console.log("ok  junta o site antigo e guarda por 10 minutos");
-  srv._trocarBuscarAntigo(async () => { throw new Error("fora do ar"); });
-  r = await pedir("GET", "/api/estatisticas", null, cracha); assert.equal(r.status, 200); assert.equal(r.corpo.antigo.erro, "falhou");
-  console.log("ok  se o site antigo cair, o painel continua abrindo");
-  delete process.env.SITE_ANTIGO_USUARIO; delete process.env.SITE_ANTIGO_SENHA;
 
   srv._zerarTentativas();
   for (let i = 0; i < 12; i++) r = await pedir("POST", "/api/entrar", { email: "dono@teste.com", senha: "x" });

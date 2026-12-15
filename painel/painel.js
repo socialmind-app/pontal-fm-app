@@ -480,7 +480,7 @@
     }).el);
   };
 
-  // ---------- VISITAS DO SITE (antigo + novo, somados) ----------
+  // ---------- VISITAS DO SITE (pontalfmlinhares.com.br) ----------
   function visitasDoSite(g) {
     var API = String(C.api || "").replace(/\/+$/, "");
     var cracha = "";
@@ -491,64 +491,45 @@
     var v3 = kpi({ label: "Páginas vistas hoje", kind: "real", value: "—", foot: "Carregando…" });
     var v4 = kpi({ label: "Plays hoje", kind: "real", value: "—", foot: "Carregando…" });
     [v1, v2, v3, v4].forEach(function (k) { g.appendChild(k.el); });
-    var semana = card({ title: "Visitantes do site na semana", desc: "Site antigo e site novo somados · pessoas diferentes por dia", kind: "real", span: 8 });
-    var paginas = card({ title: "Páginas mais vistas hoje", desc: "Nos dois sites", kind: "real", span: 4 });
+    var semana = card({ title: "Visitantes do site na semana", desc: "Pessoas diferentes por dia no site e no app", kind: "real", span: 8 });
+    var paginas = card({ title: "Páginas mais vistas hoje", desc: "O que as pessoas mais abrem", kind: "real", span: 4 });
     g.appendChild(semana.el); g.appendChild(paginas.el);
     semana.body.appendChild(h("p", { class: "muted", text: "Carregando…" }));
 
     var n = function (x) { return typeof x === "number" ? x : 0; };
-    var partes = function (antigo, novo, temAntigo) {
-      return temAntigo ? "Site antigo " + nf.format(antigo) + " · site novo " + nf.format(novo) : "Site novo " + nf.format(novo) + " · site antigo indisponível";
-    };
     function desenhar(d) {
-      var A = d.antigo || {}, N = d.novo || {};
-      var temA = !A.erro;
-      v1.val.textContent = nf.format(n(A.online) + n(N.online));
-      v1.foot.textContent = partes(n(A.online), n(N.online), temA);
-      v2.val.textContent = nf.format(n(A.visitantes) + n(N.visitantes));
-      v2.foot.textContent = partes(n(A.visitantes), n(N.visitantes), temA);
-      v3.val.textContent = nf.format(n(A.visualizacoes) + n(N.visualizacoes));
-      v3.foot.textContent = partes(n(A.visualizacoes), n(N.visualizacoes), temA);
-      v4.val.textContent = nf.format(n(N.plays));
-      v4.foot.textContent = "Quantas vezes deram play no site novo";
+      var N = d.novo || {};
+      v1.val.textContent = nf.format(n(N.online)); v1.foot.textContent = "Com o site ou o app aberto agora";
+      v2.val.textContent = nf.format(n(N.visitantes)); v2.foot.textContent = "Pessoas diferentes que entraram hoje";
+      v3.val.textContent = nf.format(n(N.visualizacoes)); v3.foot.textContent = "Telas abertas hoje";
+      v4.val.textContent = nf.format(n(N.plays)); v4.foot.textContent = "Vezes que deram play na rádio";
 
-      // semana: últimos 7 dias, somando os dois sites
       var base = new Date((d.hoje || new Date().toISOString().slice(0, 10)) + "T12:00:00");
-      var mapaA = {}, mapaN = {};
-      (A.semana || []).forEach(function (x) { mapaA[x.dia] = x.visitantes; });
-      (N.semana || []).forEach(function (x) { mapaN[x.dia] = x.visitantes; });
+      var mapa = {};
+      (N.semana || []).forEach(function (x) { mapa[x.dia] = x.visitantes; });
       var linhas = [];
       for (var i = 6; i >= 0; i--) {
         var dt = new Date(base.getTime() - i * 864e5);
         var k = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
-        linhas.push({ k: k, label: dt.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" }).replace(".", ""),
-          longo: dt.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }),
-          a: n(mapaA[k]), nv: n(mapaN[k]) });
+        linhas.push({ label: dt.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" }).replace(".", ""),
+          longo: dt.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }), v: n(mapa[k]) });
       }
       semana.body.innerHTML = "";
       barChart(semana.body, {
-        values: linhas.map(function (l) { return l.a + l.nv; }), labels: linhas.map(function (l) { return l.label; }),
-        tipLabels: linhas.map(function (l) { return l.longo + " (antigo " + l.a + " + novo " + l.nv + ")"; }),
+        values: linhas.map(function (l) { return l.v; }), labels: linhas.map(function (l) { return l.label; }),
+        tipLabels: linhas.map(function (l) { return l.longo; }),
         highlight: 6, fmtV: function (v) { return nf.format(v) + " visitantes"; }, aria: "Visitantes do site por dia na última semana"
       });
-      semana.body.appendChild(table([{ key: "d", label: "Dia" }, { key: "a", label: "Site antigo", num: true }, { key: "nv", label: "Site novo", num: true }, { key: "t", label: "Total", num: true }],
-        linhas.slice().reverse().map(function (l) { return { d: l.longo, a: temA ? l.a : "—", nv: l.nv, t: l.a + l.nv }; })));
+      semana.body.appendChild(table([{ key: "d", label: "Dia" }, { key: "v", label: "Visitantes", num: true }],
+        linhas.slice().reverse().map(function (l) { return { d: l.longo, v: l.v }; })));
 
-      // páginas mais vistas: junta as duas listas
-      var lista = [];
-      (A.paginas || []).forEach(function (p) { lista.push({ name: (p.p === "/" ? "Página inicial" : p.p) + " · antigo", value: p.n }); });
-      var nomes = { "/": "Página inicial" };
-      (N.paginas || []).forEach(function (p) {
-        var nome = nomes[p.p] || p.p.replace(/^\/(tela|app)\//, "Tela: ").replace(/^\/app$/, "App");
-        lista.push({ name: nome + " · novo", value: p.n });
+      var nomes = { "/": "Página inicial", "/app": "App" };
+      var lista = (N.paginas || []).map(function (p) {
+        return { name: nomes[p.p] || p.p.replace(/^\/(tela|app)\//, "Tela: "), value: p.n };
       });
-      lista.sort(function (a, c) { return c.value - a.value; });
       paginas.body.innerHTML = "";
       if (!lista.length) semDados(paginas.body, "Ninguém abriu o site hoje ainda.");
       else hbars(paginas.body, lista.slice(0, 8), function (v) { return nf.format(v) + (v === 1 ? " vez" : " vezes"); });
-      if (!temA) paginas.body.appendChild(h("p", { class: "muted", text: A.erro === "sem-login"
-        ? "Os números do site antigo aparecem quando o login dele for colocado no servidor."
-        : "Não deu para ler o site antigo agora. Tentamos de novo em alguns minutos." }));
     }
     function buscar(primeira) {
       if (!primeira && !v1.el.isConnected) return clearInterval(timer);

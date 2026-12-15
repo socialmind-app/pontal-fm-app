@@ -21,8 +21,3 @@ services:
       # código para criar a senha no primeiro acesso (o Render cria sozinho)
       - key: CODIGO_ACESSO
         generateValue: true
-      # login do painel do site antigo (audiohd), para juntar as visitas de lá no painel novo
-      - key: SITE_ANTIGO_USUARIO
-        sync: false
-      - key: SITE_ANTIGO_SENHA
-        sync: false
