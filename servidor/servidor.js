@@ -343,9 +343,14 @@ let buscarAntigo = async function () {
   r = await fetch(ANTIGO_URL, {
     method: "POST", redirect: "manual", signal: tempo(),
     headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookies(pote) },
-    body: new URLSearchParams({ login: "1", user: process.env.SITE_ANTIGO_USUARIO || "", pass: process.env.SITE_ANTIGO_SENHA || "" }).toString()
+    body: new URLSearchParams({ login: "1", user: String(process.env.SITE_ANTIGO_USUARIO || "").trim(), pass: String(process.env.SITE_ANTIGO_SENHA || "").trim() }).toString()
   });
-  guardarCookies(pote, r); await r.text();
+  guardarCookies(pote, r);
+  const resposta = await r.text();
+  if (/senha est[áa] incorreta|usu[áa]rio n[ãa]o encontrado|login-error\"[^>]*>\s*[^<\s]/i.test(resposta)) {
+    const m = /id="login-error"[^>]*>\s*([^<]{3,80})/.exec(resposta);
+    throw new Error("o site antigo recusou o login: " + (m ? m[1].trim() : "usuário ou senha errados"));
+  }
   r = await fetch(ANTIGO_URL + "?p=dashboard", { headers: { Cookie: cookies(pote) }, signal: tempo() });
   return lerPainelAntigo(await r.text());
 };
