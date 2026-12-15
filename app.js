@@ -877,8 +877,8 @@
   }
   // ---- notícias automáticas (o robô atualiza dados/noticias.json a cada 30 min) ----
   var AUTO = null, filtroNews = "todas";
-  var AREAS = [["todas", "Todas"], ["regiao", "Região"], ["es", "Espírito Santo"], ["brasil", "Brasil"]];
-  var AREA_NOME = { regiao: "Região", es: "ES", brasil: "Brasil" };
+  var AREAS = [["todas", "Todas"], ["regiao", "Linhares"], ["es", "Espírito Santo"], ["brasil", "Brasil"]];
+  var AREA_NOME = { regiao: "Linhares", es: "ES", brasil: "Brasil" };
   function carregarNoticiasAuto() {
     fetch("dados/noticias.json", { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -908,7 +908,8 @@
     }
     var body = el("div", "news-body");
     var meta = el("span", "meta", n.fonte + " · " + haQuanto(n.data));
-    if (n.area === "regiao") meta.appendChild(el("span", "tag-area", "Região"));
+    if (n.area === "regiao") meta.appendChild(el("span", "tag-area", "Linhares"));
+    if (n.policial) meta.appendChild(el("span", "tag-area tag-pol", "Polícia"));
     body.appendChild(meta);
     body.appendChild(el("strong", null, n.titulo));
     if (n.resumo) body.appendChild(el("p", null, n.resumo));
@@ -925,7 +926,7 @@
     var home = $("newsHome"), all = $("newsAll");
     home.innerHTML = ""; all.innerHTML = "";
     // início: até 2 da Pontal + automáticas (região primeiro) até completar 4
-    var destaque = auto.filter(function (n) { return n.area === "regiao"; }).concat(auto.filter(function (n) { return n.area !== "regiao"; }));
+    var destaque = auto.filter(function (n) { return n.area === "regiao" && !n.policial; }).concat(auto.filter(function (n) { return n.area !== "regiao" && !n.policial; }));
     list.slice(0, 2).forEach(function (n) { home.appendChild(newsCard(n)); });
     destaque.slice(0, 4 - Math.min(2, list.length)).forEach(function (n) { home.appendChild(autoCard(n)); });
     home.closest(".block").hidden = !home.children.length;

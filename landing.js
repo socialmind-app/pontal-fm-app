@@ -362,8 +362,9 @@
     fetch("dados/noticias.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       var lista = (j && j.noticias) || [];
       if (!lista.length) return;
-      var reg = lista.filter(function (n) { return n.area === "regiao"; });
-      var resto = lista.filter(function (n) { return n.area !== "regiao"; });
+      // destaque da página inicial: Linhares primeiro, sem as policiais
+      var reg = lista.filter(function (n) { return n.area === "regiao" && !n.policial; });
+      var resto = lista.filter(function (n) { return n.area !== "regiao" && !n.policial; });
       var top = reg.concat(resto).filter(function (n) { return n.imagem; }).slice(0, 3);
       if (top.length < 3) top = reg.concat(resto).slice(0, 3);
       var box = $("news"); box.innerHTML = "";
@@ -374,7 +375,7 @@
         if (n.imagem) im.style.backgroundImage = "url(\"" + String(n.imagem).replace(/"/g, "%22") + "\")";
         var body = document.createElement("div"); body.className = "nc-body";
         var meta = document.createElement("div"); meta.className = "nc-meta";
-        if (n.area === "regiao") { var tg = document.createElement("span"); tg.className = "nc-tag"; tg.textContent = "Região"; meta.appendChild(tg); }
+        if (n.area === "regiao") { var tg = document.createElement("span"); tg.className = "nc-tag"; tg.textContent = "Linhares"; meta.appendChild(tg); }
         meta.appendChild(document.createTextNode(haQuanto(n.data)));
         var h = document.createElement("h3"); h.textContent = n.titulo;
         var src = document.createElement("span"); src.className = "src"; src.textContent = "Ler no " + n.fonte + " ›";

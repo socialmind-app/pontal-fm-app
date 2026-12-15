@@ -620,6 +620,7 @@ body::before {
 .news-src { margin-top: auto; padding-top: 4px; font-size: 12px; font-weight: 700; color: var(--text-2); display: inline-flex; align-items: center; gap: 5px; }
 .news-src .i { width: 13px; height: 13px; }
 .tag-area { background: rgba(0, 168, 136, .2); color: #3fd6b5; border-radius: 6px; padding: 2px 6px; font-size: 10px; letter-spacing: .06em; }
+.tag-area.tag-pol { background: rgba(235, 87, 87, .18); color: #ff8a8a; margin-left: 4px; }
 .auto-note { margin-top: 14px; font-size: 12px; color: var(--text-2); line-height: 1.5; }
 .news-body { padding: 12px 12px 12px 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .news-body .meta { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--yellow); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
