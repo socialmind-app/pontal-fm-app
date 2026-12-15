@@ -307,5 +307,5 @@ body:has(.nuvem-selo) .toast { bottom: 70px; }
 
 /* entrar com o Google */
 .nuvem-google { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 4px 0 6px; }
-.nuvem-google-btn { min-height: 44px; display: flex; justify-content: center; }
+.nuvem-google-btn { min-height: 44px; display: flex; justify-content: center; color-scheme: light; }
 .nuvem-ou { margin: 0; font-size: 13px; opacity: .7; }
