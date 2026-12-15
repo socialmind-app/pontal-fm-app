@@ -866,5 +866,3 @@ body::before {
 .banner.so-arte .arte-fundo { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(18px) brightness(.55); z-index: 0; }
 .banner.so-arte .arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; }
 
-/* aberto por cima do site: o som é do site, então o volume daqui não vale */
-.modo-embed .mini-vol { display: none !important; }

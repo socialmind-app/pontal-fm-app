@@ -148,6 +148,7 @@
     window.addEventListener("message", function (e) {
       if (e.origin !== location.origin || !e.data || e.data.pontal !== "estado") return;
       wantPlay = !!(e.data.tocando || e.data.carregando);
+      if (typeof e.data.volume === "number") { $("volume").value = e.data.volume; $("volumeDesk").value = e.data.volume; }
       setState(e.data.tocando ? "playing" : e.data.carregando ? "loading" : "idle",
         e.data.tocando ? "Ao vivo" : e.data.carregando ? "Conectando…" : "Pausado");
     });
@@ -185,6 +186,19 @@
   window.addEventListener("online", function () { if (wantPlay && mode === "live") { retries = 0; startStream(); } });
 
   $$("[data-toggle]").forEach(function (b) { b.addEventListener("click", toggle); });
+
+  // tocar sozinho ao abrir (o navegador pode bloquear: aí começa no primeiro toque)
+  if (!EMBED) (function () {
+    var eventos = ["click", "touchend", "keydown"];
+    function primeiroToque(e) {
+      eventos.forEach(function (ev) { document.removeEventListener(ev, primeiroToque, true); });
+      var alvo = e && e.target && e.target.closest ? e.target : null;
+      if (alvo && alvo.closest("[data-toggle], #heroPlay, input[type=range]")) return;
+      if (!wantPlay) play();
+    }
+    eventos.forEach(function (ev) { document.addEventListener(ev, primeiroToque, true); });
+    setTimeout(function () { if (!wantPlay) play(); }, 300);
+  })();
   $("heroPlay").addEventListener("click", function () {
     if (!wantPlay && window.innerWidth < 1000) openPlayer();
     toggle();
@@ -194,22 +208,44 @@
     if (e.key === "Escape") { closePlayer(); closeSheets(); }
   });
 
-  // volume (dois controles: player em tela cheia e barra do computador)
-  if (isIOS) {
-    $("volumeRow").hidden = true;
-  } else {
-    var vols = [$("volume"), $("volumeDesk")];
-    var saved = parseFloat(localStorage.getItem("pontal-volume"));
-    if (!isNaN(saved)) vols.forEach(function (v) { v.value = saved; });
-    audio.volume = parseFloat(vols[0].value);
-    vols.forEach(function (v) {
-      v.addEventListener("input", function () {
-        audio.volume = parseFloat(v.value);
-        vols.forEach(function (o) { if (o !== v) o.value = v.value; });
-        localStorage.setItem("pontal-volume", v.value);
-      });
-    });
+  // volume da rádio (dois controles: player em tela cheia e barra do computador),
+  // separado do volume do celular. No iPhone o Safari não deixa mudar audio.volume,
+  // então lá o som passa por um "botão de ganho" (Web Audio).
+  var vols = [$("volume"), $("volumeDesk")];
+  var volume = parseFloat(localStorage.getItem("pontal-volume"));
+  if (isNaN(volume)) volume = 1;
+  vols.forEach(function (v) { v.value = volume; });
+  var somCtx = null, ganho = null;
+  if (isIOS && !EMBED) {
+    audio.crossOrigin = "anonymous";
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* ok */ }
   }
+  function aplicarVolume() {
+    if (EMBED) return;                               // dentro do site, quem toca é o site
+    if (!isIOS) { audio.volume = volume; return; }
+    if (!ganho && volume >= 0.999) return;
+    if (!ganho) {
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        somCtx = new AC();
+        var fonte = somCtx.createMediaElementSource(audio);
+        ganho = somCtx.createGain();
+        fonte.connect(ganho); ganho.connect(somCtx.destination);
+      } catch (e) { ganho = null; return; }
+    }
+    if (somCtx.state !== "running") somCtx.resume();
+    ganho.gain.value = volume;
+  }
+  aplicarVolume();
+  vols.forEach(function (v) {
+    v.addEventListener("input", function () {
+      volume = parseFloat(v.value);
+      vols.forEach(function (o) { if (o !== v) o.value = v.value; });
+      localStorage.setItem("pontal-volume", v.value);
+      if (EMBED) avisarSite({ pontal: "volume", v: volume }); else aplicarVolume();
+    });
+  });
+  audio.addEventListener("play", function () { if (somCtx && somCtx.state !== "running") somCtx.resume(); });
 
   if ("mediaSession" in navigator) {
     navigator.mediaSession.setActionHandler("play", play);

@@ -310,3 +310,11 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.12; letter-spacing: -.02em; }
 .tela-app iframe { display: block; width: 100%; height: 100%; border: 0; }
 html.com-tela, html.com-tela body { overflow: hidden; }
 html.com-tela .dock { display: none !important; }
+
+/* volume da rádio (independente do volume do celular) */
+.ph-vol, .dock-vol { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
+.ph-vol { width: 78%; margin: 16px auto 0; }
+.ph-vol input, .dock-vol input { flex: 1; min-width: 0; accent-color: var(--orange); cursor: pointer; }
+.ph-vol .i, .dock-vol .i { width: 18px; height: 18px; flex: none; }
+.dock-vol { flex: none; width: 112px; padding-right: 6px; }
+@media (max-width: 360px) { .dock-vol { width: 84px; } }

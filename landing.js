@@ -62,6 +62,37 @@
 
   // ---------- player (com o spot do anunciante antes do ao vivo, igual ao app) ----------
   var audio = null, tocando = false, carregando = false, modo = "live";
+  // volume da rádio, separado do volume do celular. No iPhone o Safari não deixa
+  // mudar audio.volume, então lá o som passa por um "botão de ganho" (Web Audio).
+  var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var volume = 1, somCtx = null, ganho = null;
+  try { var vs = parseFloat(localStorage.getItem("pontal-volume")); if (!isNaN(vs)) volume = Math.min(1, Math.max(0, vs)); } catch (e) { /* sem memória */ }
+  function aplicarVolume() {
+    if (!audio) return;
+    if (!IOS) { audio.volume = volume; return; }
+    if (!ganho && volume >= 0.999) return;          // no máximo não precisa do ganho
+    if (!ganho) {
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        somCtx = new AC();
+        var fonte = somCtx.createMediaElementSource(audio);
+        ganho = somCtx.createGain();
+        fonte.connect(ganho); ganho.connect(somCtx.destination);
+      } catch (e) { ganho = null; return; }
+    }
+    if (somCtx.state !== "running") somCtx.resume();
+    ganho.gain.value = volume;
+  }
+  function mudarVolume(v) {
+    volume = Math.min(1, Math.max(0, v));
+    try { localStorage.setItem("pontal-volume", String(volume)); } catch (e) { /* sem memória */ }
+    $$(".js-vol").forEach(function (r) { if (Math.abs(r.value - volume) > 0.001) r.value = volume; });
+    aplicarVolume(); avisarTela();
+  }
+  $$(".js-vol").forEach(function (r) {
+    r.value = volume;
+    r.addEventListener("input", function () { mudarVolume(parseFloat(r.value)); });
+  });
   function spotDaVez() {
     var ad = conteudo && conteudo.audioAnuncio;
     if (!ad || !ad.ativo || !ad.arquivo) return null;
@@ -90,6 +121,11 @@
     if (!audio) {
       audio = new Audio();
       audio.preload = "none";
+      if (IOS) {
+        audio.crossOrigin = "anonymous";   // precisa disso para o volume funcionar no iPhone
+        try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* ok */ }
+      }
+      aplicarVolume();
       audio.addEventListener("playing", function () { tocando = true; carregando = false; setBotoes(); });
       audio.addEventListener("waiting", function () { carregando = true; setBotoes(); });
       audio.addEventListener("pause", function () { tocando = false; carregando = false; setBotoes(); });
@@ -111,6 +147,7 @@
       audio.src = C.stream;   // ao tirar o src na pausa, o play seguinte volta para o ao vivo
     }
     carregando = true; setBotoes();
+    if (somCtx && somCtx.state !== "running") somCtx.resume();
     audio.play().catch(function () { carregando = false; setBotoes(); });
     pollMeta();
   }
@@ -120,9 +157,27 @@
     audio.pause(); audio.removeAttribute("src"); audio.load();
     tocando = false; carregando = false; setBotoes();
   }
+  var pausouSozinho = false;   // a pessoa apertou pausar: nunca mais toca sozinho nesta visita
   $$(".js-play").forEach(function (b) {
-    b.addEventListener("click", function () { if (tocando || carregando) pause(); else play(); });
+    b.addEventListener("click", function () {
+      if (tocando || carregando) { pausouSozinho = true; pause(); } else play();
+    });
   });
+
+  // ---------- tocar sozinho ao abrir o link ----------
+  // O navegador pode bloquear som automático (sobretudo no celular). Então:
+  // tenta tocar na hora; se bloquear, começa no primeiro toque em qualquer lugar.
+  (function () {
+    var eventos = ["click", "touchend", "keydown"];
+    function primeiroToque(e) {
+      eventos.forEach(function (ev) { document.removeEventListener(ev, primeiroToque, true); });
+      var alvo = e && e.target && e.target.closest ? e.target : null;
+      if (alvo && alvo.closest(".js-play, .js-vol")) return;   // esses já cuidam do som
+      if (!tocando && !carregando && !pausouSozinho) play();
+    }
+    eventos.forEach(function (ev) { document.addEventListener(ev, primeiroToque, true); });
+    setTimeout(function () { if (!tocando && !carregando && !pausouSozinho) play(); }, 300);
+  })();
 
   // ---------- telas do app abertas POR CIMA do site ----------
   // Trocar de página desliga o som. Então cada card abre a tela do app numa
@@ -130,7 +185,7 @@
   var camada = null, quadro = null;
   function avisarTela() {
     if (quadro && quadro.contentWindow) {
-      quadro.contentWindow.postMessage({ pontal: "estado", tocando: tocando, carregando: carregando }, location.origin);
+      quadro.contentWindow.postMessage({ pontal: "estado", tocando: tocando, carregando: carregando, volume: volume }, location.origin);
     }
   }
   function abrirTela(hash) {
@@ -168,6 +223,7 @@
     else if (t === "tocar") { if (!tocando && !carregando) play(); }
     else if (t === "parar") pause();
     else if (t === "pronto") avisarTela();
+    else if (t === "volume" && typeof e.data.v === "number") mudarVolume(e.data.v);
   });
 
   // ---------- tocando agora + capa ----------
