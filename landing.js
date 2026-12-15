@@ -243,6 +243,8 @@
   var android = /android/i.test(navigator.userAgent);
   if (ios) $("stepsAndroid").hidden = true;
   if (android) $("stepsIos").hidden = true;
+  // quem já abriu pelo ícone instalado não precisa ver o "Como instalar"
+  if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) $("instalar").hidden = true;
   var pedidoInstalar = null;
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault(); pedidoInstalar = e;

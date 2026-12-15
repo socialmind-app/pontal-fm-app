@@ -1,6 +1,6 @@
 // =====================================================================
 //  Pontal FM — conteúdo vindo do servidor (o que o painel salvou)
-//  Usado pelo app (index.html) e pela apresentação antiga (apresentacao.html).
+//  Usado pelo app (app.html) e pela página de entrada (index.html).
 //
 //  1. Abre na hora com a última versão guardada neste aparelho
 //     (ou com o conteudo.js, na primeira vez).

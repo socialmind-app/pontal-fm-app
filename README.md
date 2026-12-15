@@ -2,10 +2,9 @@
 
 Site oficial e app (PWA) da **Pontal FM Linhares**, rádio online de Linhares (ES). *Na sua sintonia.*
 
-- **App do ouvinte = endereço principal:** `index.html` (pontalfmlinhares.com.br) — player ao vivo, programação, notícias, podcasts, ofertas, sorteios, eventos, recados, equipe, contato e anuncie. Pode ser instalado no celular direto do endereço principal (cartão "Instale o app da Pontal" no início, que só aparece para quem ainda não instalou).
-- **Endereço antigo do app:** `app.html` (`/app`) só leva para o endereço principal, para links e ícones antigos continuarem funcionando.
-- **Apresentação antiga:** `apresentacao.html` + `landing.css` + `landing.js` — a antiga página de entrada, guardada (não aparece mais no endereço principal).
-- **Tocando agora e capa do disco:** `musica.js`.
+- **Site e app do ouvinte (endereço principal):** `index.html` + `landing.css` + `landing.js` — apresenta a rádio, mostra os banners (cadastrados no painel), toca ao vivo, mostra a música com capa, a programação de hoje, as últimas notícias, o anuncie e ensina a instalar. É ele que se instala no celular: quem abre pelo ícone instalado cai nesta mesma página.
+- **App completo:** `app.html` (endereço `/app`) — player, programação, notícias, podcasts, ofertas, sorteios, eventos, recados, equipe, contato e anuncie. Os botões "Abrir o app" do site levam para ele.
+- **Tocando agora e capa do disco:** `musica.js` — usado pelo site e pelo app.
 - **App da equipe (painel):** `painel/` — audiência ao vivo do servidor, indicadores, anunciantes, publicidade, conteúdo do site, notificações, sorteios, campanhas e teste de escuta. Pode ser instalado no celular com o ícone "Pontal Equipe" (`painel/manifest.webmanifest`, ícones em `painel/icones/`).
 
 ## Onde mudar cada coisa
