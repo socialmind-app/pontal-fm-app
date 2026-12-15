@@ -614,6 +614,13 @@
     track("pagina", { p: name });
   }
   window.addEventListener("hashchange", route);
+  // seta de voltar (modo card): volta para onde a pessoa estava; se abriu direto, vai para o site
+  var bVoltar = $("voltarCard");
+  if (bVoltar) bVoltar.addEventListener("click", function () {
+    var veioDoSite = document.referrer && document.referrer.indexOf(location.origin) === 0;
+    if (veioDoSite && history.length > 1) history.back();
+    else location.href = "./#tudo";
+  });
   function goTab(name) { location.hash = "#/" + name; }
 
   // compartilhar

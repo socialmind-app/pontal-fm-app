@@ -66,6 +66,12 @@
 
   <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 
+  <script>
+    // aberto por um card do site: tela sozinha, sem menus, só com a seta de voltar
+    if (/[?&]card=1/.test(location.search)) document.documentElement.classList.add("modo-card");
+  </script>
+  <button class="voltar-card" type="button" id="voltarCard" aria-label="Voltar"><svg class="i"><use href="#i-left"/></svg></button>
+
   <div class="shell">
     <!-- ================= MENU LATERAL (computador) ================= -->
     <aside class="sidenav" aria-label="Menu do site">

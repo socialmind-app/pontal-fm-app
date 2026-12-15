@@ -836,3 +836,26 @@ body::before {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- modo card: tela aberta por um card do site (sem menus, só a seta) ---------- */
+.voltar-card { display: none; }
+.modo-card { --tabbar-h: 0px; }
+.modo-card .tabbar, .modo-card .sidenav { display: none !important; }
+.modo-card .shell { display: block !important; max-width: 520px; }
+.modo-card .voltar-card {
+  display: grid; place-items: center;
+  position: fixed; z-index: 30;
+  top: calc(10px + env(safe-area-inset-top)); left: 12px;
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.14);
+  background: rgba(7, 11, 24, .75); color: #fff; cursor: pointer;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.modo-card .voltar-card .i { width: 22px; height: 22px; }
+.modo-card .views { padding-top: calc(64px + env(safe-area-inset-top)); }
+.modo-card .mini { bottom: calc(8px + env(safe-area-inset-bottom)); }
+@media (min-width: 1000px) {
+  .modo-card .shell { max-width: 900px; margin: 0 auto; }
+  .modo-card body::before, html.modo-card body::before { left: 0; }
+  .modo-card .views { padding-top: 76px; }
+}
