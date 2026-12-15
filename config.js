@@ -25,7 +25,7 @@ window.RADIO_CONFIG = {
 
   // Endereço do servidor da rádio (Render). É de onde o site e o app pegam o
   // que o painel salvou. Deixe "" para usar só o arquivo conteudo.js.
-  api: "",
+  api: "https://pontal-fm-servidor.onrender.com",
 
   instagram: "https://www.instagram.com/pontalfmlinhares/",
   facebook: "https://www.facebook.com/profile.php?id=61593416284521",
