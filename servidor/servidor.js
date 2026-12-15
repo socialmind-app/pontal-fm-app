@@ -21,7 +21,7 @@ const PORTA = process.env.PORT || 3000;
 const ADMINS = String(process.env.ADMIN_EMAILS || "").split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
 const CODIGO = String(process.env.CODIGO_ACESSO || "").trim();
 // "ID do cliente" do Google (não é segredo): liga o botão "Entrar com o Google" no painel
-const GOOGLE_ID = String(process.env.GOOGLE_CLIENT_ID || "").trim();
+const GOOGLE_ID = String(process.env.GOOGLE_CLIENT_ID || "23008496793-keeq3k40rp0opn8an121v07iahbt32gi.apps.googleusercontent.com").trim();
 const DIAS_SESSAO = 60;
 
 // documentos que o painel guarda (só quem entrou com senha lê e grava)

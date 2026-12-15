@@ -18,9 +18,6 @@ services:
       # e-mails que podem entrar no painel, separados por vírgula
       - key: ADMIN_EMAILS
         sync: false
-      # "ID do cliente" do Google (não é segredo): liga o "Entrar com o Google" no painel
-      - key: GOOGLE_CLIENT_ID
-        sync: false
       # código para criar a senha no primeiro acesso (o Render cria sozinho)
       - key: CODIGO_ACESSO
         generateValue: true
