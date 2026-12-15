@@ -409,6 +409,7 @@
     var k3 = kpi({ label: "Tempo médio de escuta", kind: "real", value: "—", foot: "Por ouvinte conectado" });
     var k4 = kpi({ label: "Ouvintes únicos", kind: "real", value: "—", foot: "Aparelhos diferentes agora" });
     [k1, k2, k3, k4].forEach(function (k) { g.appendChild(k.el); });
+    visitasDoSite(g);
     liveHooks.push(function () {
       if (!live.stats) return;
       k1.val.textContent = nf.format(live.stats.currentlisteners);
@@ -478,6 +479,89 @@
       render: function (b) { if (!temHist) return semDados(b, MSG_HIST); hbars(b, A.programas.slice(0, 6), function (v) { return nf.format(v) + " ouvintes"; }); }
     }).el);
   };
+
+  // ---------- VISITAS DO SITE (antigo + novo, somados) ----------
+  function visitasDoSite(g) {
+    var API = String(C.api || "").replace(/\/+$/, "");
+    var cracha = "";
+    try { cracha = localStorage.getItem("pontal-painel-cracha") || ""; } catch (e) { /* ignora */ }
+    if (!API || !cracha) return;
+    var v1 = kpi({ label: "No site agora", kind: "real", value: "—", foot: "Carregando…" });
+    var v2 = kpi({ label: "Visitantes hoje", kind: "real", value: "—", foot: "Carregando…" });
+    var v3 = kpi({ label: "Páginas vistas hoje", kind: "real", value: "—", foot: "Carregando…" });
+    var v4 = kpi({ label: "Plays hoje", kind: "real", value: "—", foot: "Carregando…" });
+    [v1, v2, v3, v4].forEach(function (k) { g.appendChild(k.el); });
+    var semana = card({ title: "Visitantes do site na semana", desc: "Site antigo e site novo somados · pessoas diferentes por dia", kind: "real", span: 8 });
+    var paginas = card({ title: "Páginas mais vistas hoje", desc: "Nos dois sites", kind: "real", span: 4 });
+    g.appendChild(semana.el); g.appendChild(paginas.el);
+    semana.body.appendChild(h("p", { class: "muted", text: "Carregando…" }));
+
+    var n = function (x) { return typeof x === "number" ? x : 0; };
+    var partes = function (antigo, novo, temAntigo) {
+      return temAntigo ? "Site antigo " + nf.format(antigo) + " · site novo " + nf.format(novo) : "Site novo " + nf.format(novo) + " · site antigo indisponível";
+    };
+    function desenhar(d) {
+      var A = d.antigo || {}, N = d.novo || {};
+      var temA = !A.erro;
+      v1.val.textContent = nf.format(n(A.online) + n(N.online));
+      v1.foot.textContent = partes(n(A.online), n(N.online), temA);
+      v2.val.textContent = nf.format(n(A.visitantes) + n(N.visitantes));
+      v2.foot.textContent = partes(n(A.visitantes), n(N.visitantes), temA);
+      v3.val.textContent = nf.format(n(A.visualizacoes) + n(N.visualizacoes));
+      v3.foot.textContent = partes(n(A.visualizacoes), n(N.visualizacoes), temA);
+      v4.val.textContent = nf.format(n(N.plays));
+      v4.foot.textContent = "Quantas vezes deram play no site novo";
+
+      // semana: últimos 7 dias, somando os dois sites
+      var base = new Date((d.hoje || new Date().toISOString().slice(0, 10)) + "T12:00:00");
+      var mapaA = {}, mapaN = {};
+      (A.semana || []).forEach(function (x) { mapaA[x.dia] = x.visitantes; });
+      (N.semana || []).forEach(function (x) { mapaN[x.dia] = x.visitantes; });
+      var linhas = [];
+      for (var i = 6; i >= 0; i--) {
+        var dt = new Date(base.getTime() - i * 864e5);
+        var k = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+        linhas.push({ k: k, label: dt.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" }).replace(".", ""),
+          longo: dt.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }),
+          a: n(mapaA[k]), nv: n(mapaN[k]) });
+      }
+      semana.body.innerHTML = "";
+      barChart(semana.body, {
+        values: linhas.map(function (l) { return l.a + l.nv; }), labels: linhas.map(function (l) { return l.label; }),
+        tipLabels: linhas.map(function (l) { return l.longo + " (antigo " + l.a + " + novo " + l.nv + ")"; }),
+        highlight: 6, fmtV: function (v) { return nf.format(v) + " visitantes"; }, aria: "Visitantes do site por dia na última semana"
+      });
+      semana.body.appendChild(table([{ key: "d", label: "Dia" }, { key: "a", label: "Site antigo", num: true }, { key: "nv", label: "Site novo", num: true }, { key: "t", label: "Total", num: true }],
+        linhas.slice().reverse().map(function (l) { return { d: l.longo, a: temA ? l.a : "—", nv: l.nv, t: l.a + l.nv }; })));
+
+      // páginas mais vistas: junta as duas listas
+      var lista = [];
+      (A.paginas || []).forEach(function (p) { lista.push({ name: (p.p === "/" ? "Página inicial" : p.p) + " · antigo", value: p.n }); });
+      var nomes = { "/": "Página inicial" };
+      (N.paginas || []).forEach(function (p) {
+        var nome = nomes[p.p] || p.p.replace(/^\/(tela|app)\//, "Tela: ").replace(/^\/app$/, "App");
+        lista.push({ name: nome + " · novo", value: p.n });
+      });
+      lista.sort(function (a, c) { return c.value - a.value; });
+      paginas.body.innerHTML = "";
+      if (!lista.length) semDados(paginas.body, "Ninguém abriu o site hoje ainda.");
+      else hbars(paginas.body, lista.slice(0, 8), function (v) { return nf.format(v) + (v === 1 ? " vez" : " vezes"); });
+      if (!temA) paginas.body.appendChild(h("p", { class: "muted", text: A.erro === "sem-login"
+        ? "Os números do site antigo aparecem quando o login dele for colocado no servidor."
+        : "Não deu para ler o site antigo agora. Tentamos de novo em alguns minutos." }));
+    }
+    function buscar(primeira) {
+      if (!primeira && !v1.el.isConnected) return clearInterval(timer);
+      fetch(API + "/api/estatisticas", { headers: { Authorization: "Bearer " + cracha }, cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(desenhar)
+        .catch(function () {
+          [v1, v2, v3, v4].forEach(function (k) { if (k.val.textContent === "—") k.foot.textContent = "Não deu para carregar agora."; });
+        });
+    }
+    var timer = setInterval(buscar, 120000);
+    buscar(true);   // a tela ainda está sendo montada: busca já, sem conferir
+  }
 
   // ---------- AUDIÊNCIA ----------
   PAGES.audiencia = function (g) {

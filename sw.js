@@ -1,6 +1,6 @@
 // Guarda a "casca" do app para abrir rápido e funcionar mesmo com internet fraca.
 // O áudio ao vivo e o "tocando agora" nunca passam pelo cache.
-var CACHE = "pontal-fm-v28";
+var CACHE = "pontal-fm-v29";
 var SHELL = [
   "./",
   "index.html",
@@ -12,6 +12,7 @@ var SHELL = [
   "musica.js",
   "conteudo-online.js",
   "config.js",
+  "visitas.js",
   "conteudo.js",
   "manifest.webmanifest",
   "assets/logo-800.jpg",

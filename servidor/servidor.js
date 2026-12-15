@@ -10,6 +10,8 @@
 //    DATABASE_URL   endereço do banco do Neon (obrigatório em produção)
 //    ADMIN_EMAILS   e-mails que podem entrar no painel, separados por vírgula
 //    CODIGO_ACESSO  código para criar ou trocar a senha (primeiro acesso)
+//    SITE_ANTIGO_USUARIO / SITE_ANTIGO_SENHA  login do painel do site antigo
+//                   (audiohd), para juntar as visitas de lá com as do site novo
 // =====================================================================
 "use strict";
 const express = require("express");
@@ -254,6 +256,119 @@ app.post("/api/entrar-google", rota(async (req) => {
 app.get("/api/eu", rota(async (req) => { const u = await exigirLogin(req); return { email: u.email, nome: u.nome || "" }; }));
 
 // ---------------------------------------------------------------------
+//  Visitas do site novo (sem nome, sem e-mail: só um código aleatório
+//  que o próprio celular cria). O site manda texto puro para não precisar
+//  de pedido extra de permissão do navegador.
+// ---------------------------------------------------------------------
+const FUSO = "America/Sao_Paulo";
+const EVENTOS = ["ver", "play", "ping"];
+const visitasPorIp = new Map();
+app.post("/api/visita", express.text({ type: "*/*", limit: "2kb" }), rota(async (req) => {
+  let b = req.body;
+  if (typeof b === "string") { try { b = JSON.parse(b); } catch (e) { b = null; } }
+  b = b || {};
+  const v = String(b.v || "");
+  if (!/^[a-z0-9]{8,40}$/i.test(v) || !EVENTOS.includes(b.e)) throw new Erro(400, "Visita inválida.");
+  const pagina = String(b.p || "/").replace(/[^\w\/#\-.]/g, "").slice(0, 80) || "/";
+  // no máximo 60 avisos por minuto do mesmo endereço (o resto é ignorado em silêncio)
+  const k = req.ip || "?", agora = Date.now();
+  if (visitasPorIp.size > 5000) visitasPorIp.clear();
+  const t = (visitasPorIp.get(k) || []).filter(x => agora - x < 60000);
+  if (t.length >= 60) return { ok: true };
+  t.push(agora); visitasPorIp.set(k, t);
+  await banco.query("INSERT INTO presenca (visitante, visto) VALUES ($1, now()) ON CONFLICT (visitante) DO UPDATE SET visto = now()", [v]);
+  if (b.e !== "ping") await banco.query("INSERT INTO visitas (visitante, pagina, evento) VALUES ($1, $2, $3)", [v, pagina, b.e]);
+  return { ok: true };
+}));
+
+async function estatisticasNovo() {
+  const um = async (sql) => (await banco.query(sql)).rows;
+  const hojeSql = `(criado AT TIME ZONE '${FUSO}')::date = (now() AT TIME ZONE '${FUSO}')::date`;
+  const [hoje] = await um(`SELECT count(DISTINCT visitante)::int AS visitantes,
+      count(*) FILTER (WHERE evento = 'ver')::int AS visualizacoes,
+      count(*) FILTER (WHERE evento = 'play')::int AS plays
+    FROM visitas WHERE ${hojeSql}`);
+  const [on] = await um(`SELECT count(*)::int AS n FROM presenca WHERE visto > now() - interval '5 minutes'`);
+  const semana = await um(`SELECT to_char((criado AT TIME ZONE '${FUSO}')::date, 'YYYY-MM-DD') AS dia, count(DISTINCT visitante)::int AS visitantes
+    FROM visitas WHERE criado > now() - interval '8 days' GROUP BY 1 ORDER BY 1`);
+  const paginas = await um(`SELECT pagina AS p, count(*)::int AS n FROM visitas
+    WHERE evento = 'ver' AND ${hojeSql} GROUP BY 1 ORDER BY 2 DESC LIMIT 8`);
+  return { online: on.n, visitantes: hoje.visitantes, visualizacoes: hoje.visualizacoes, plays: hoje.plays, semana, paginas };
+}
+
+// ---------------------------------------------------------------------
+//  Site antigo (audiohd): o servidor entra no painel de lá com o login
+//  guardado no Render e copia os números do Dashboard. Guarda por 10 min.
+// ---------------------------------------------------------------------
+const ANTIGO_URL = "https://www.pontalfmlinhares.audiohd.com.br/admin/index.php";
+const MESES = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+function hojeEmSP() {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return p; // AAAA-MM-DD
+}
+function lerPainelAntigo(html, hoje) {
+  if (!/Estat[íi]sticas de hoje/.test(html)) throw new Error("não entrou no painel antigo");
+  const num = (rotulo) => {
+    const m = new RegExp('<p class="num">\\s*([^<]*?)\\s*</p>\\s*<p class="desc">\\s*' + rotulo).exec(html);
+    if (!m) return null;
+    const n = Number(m[1].replace("%", "").replace(",", "."));
+    return isNaN(n) ? null : n;
+  };
+  const [ano, mesHoje, diaHoje] = (hoje || hojeEmSP()).split("-").map(Number);
+  const semana = [];
+  const re = /title="(\d+) - ([A-Z][a-z]{2}) (\d{1,2})"/g; let m;
+  while ((m = re.exec(html))) {
+    const mes = MESES[m[2]]; if (!mes) continue;
+    const a = (mes > mesHoje || (mes === mesHoje && +m[3] > diaHoje)) ? ano - 1 : ano;   // virada de ano
+    semana.push({ dia: a + "-" + String(mes).padStart(2, "0") + "-" + String(m[3]).padStart(2, "0"), visitantes: +m[1] });
+  }
+  const paginas = [];
+  const parte = (html.split(/Top p[áa]ginas/)[1] || "").split(/Top Refer/)[0];
+  const rp = /(\d+)\s*<a[^>]*>([^<]*)<\/a>/g;
+  while ((m = rp.exec(parte))) paginas.push({ p: m[2].trim(), n: +m[1] });
+  return {
+    online: num("Online"), visitantes: num("Visitantes"), visualizacoes: num("Visualiza[^<]*P[áa]ginas"),
+    porVisita: num("Visualiza[^<]*por visita"), rejeicao: num("Taxa de rejei"), semana, paginas
+  };
+}
+function guardarCookies(pote, r) {
+  const lista = typeof r.headers.getSetCookie === "function" ? r.headers.getSetCookie() : [];
+  lista.forEach(c => { const kv = c.split(";")[0]; const i = kv.indexOf("="); if (i > 0) pote[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); });
+}
+function cookies(pote) { return Object.keys(pote).map(k => k + "=" + pote[k]).join("; "); }
+let buscarAntigo = async function () {
+  const pote = {};
+  const tempo = () => (typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined);
+  let r = await fetch(ANTIGO_URL, { redirect: "manual", signal: tempo() }); guardarCookies(pote, r); await r.text();
+  r = await fetch(ANTIGO_URL, {
+    method: "POST", redirect: "manual", signal: tempo(),
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookies(pote) },
+    body: new URLSearchParams({ login: "1", user: process.env.SITE_ANTIGO_USUARIO || "", pass: process.env.SITE_ANTIGO_SENHA || "" }).toString()
+  });
+  guardarCookies(pote, r); await r.text();
+  r = await fetch(ANTIGO_URL + "?p=dashboard", { headers: { Cookie: cookies(pote) }, signal: tempo() });
+  return lerPainelAntigo(await r.text());
+};
+let antigoGuardado = null, antigoEm = 0, antigoBuscando = null;
+async function estatisticasAntigo() {
+  if (!process.env.SITE_ANTIGO_USUARIO || !process.env.SITE_ANTIGO_SENHA) return { erro: "sem-login" };
+  if (antigoGuardado && Date.now() - antigoEm < 10 * 60000) return antigoGuardado;
+  if (!antigoBuscando) {
+    antigoBuscando = buscarAntigo()
+      .then(d => { d.lido = new Date().toISOString(); antigoGuardado = d; antigoEm = Date.now(); return d; })
+      .catch(e => { console.error("site antigo:", e.message); return antigoGuardado || { erro: "falhou" }; })
+      .finally(() => { antigoBuscando = null; });
+  }
+  return antigoBuscando;
+}
+
+app.get("/api/estatisticas", rota(async (req) => {
+  await exigirLogin(req);
+  const [novo, antigo] = await Promise.all([estatisticasNovo(), estatisticasAntigo()]);
+  return { novo, antigo, hoje: hojeEmSP() };
+}));
+
+// ---------------------------------------------------------------------
 async function iniciar() {
   await banco.preparar();
   SEGREDO = process.env.SEGREDO_SESSAO || await banco.segredo();
@@ -262,4 +377,5 @@ async function iniciar() {
   app.listen(PORTA, () => console.log("Servidor da Pontal FM na porta " + PORTA + (banco.local ? " (banco local de teste)" : "")));
 }
 if (require.main === module) iniciar().catch(e => { console.error(e); process.exit(1); });
-module.exports = { app, iniciar, _trocarConferirGoogle: f => { conferirGoogle = f; }, _zerarTentativas: () => tentativas.clear() };
+module.exports = { app, iniciar, lerPainelAntigo, _trocarConferirGoogle: f => { conferirGoogle = f; }, _zerarTentativas: () => tentativas.clear(),
+  _trocarBuscarAntigo: f => { buscarAntigo = f; antigoGuardado = null; antigoEm = 0; } };

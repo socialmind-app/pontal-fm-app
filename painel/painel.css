@@ -309,3 +309,7 @@ body:has(.nuvem-selo) .toast { bottom: 70px; }
 .nuvem-google { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 4px 0 6px; }
 .nuvem-google-btn { min-height: 44px; display: flex; justify-content: center; color-scheme: light; }
 .nuvem-ou { margin: 0; font-size: 13px; opacity: .7; }
+
+/* textos pequenos dos quadros de visitas */
+.muted { color: var(--text-2); font-size: 13px; margin-top: 10px; }
+.card .table-wrap { margin-top: 12px; }

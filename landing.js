@@ -108,6 +108,7 @@
   }
   function setBotoes() {
     avisarTela();
+    if (window.PontalVisita) window.PontalVisita.tocando(tocando || carregando);
     $$(".js-play").forEach(function (b) {
       b.querySelector("use").setAttribute("href", tocando || carregando ? "#i-pause" : "#i-play");
       var txt = b.querySelector("span");
@@ -148,6 +149,7 @@
       audio.src = C.stream;   // ao tirar o src na pausa, o play seguinte volta para o ao vivo
     }
     carregando = true; setBotoes();
+    if (window.PontalVisita) window.PontalVisita.play("/");
     if (somCtx && somCtx.state !== "running") somCtx.resume();
     audio.play().catch(function () { carregando = false; setBotoes(); });
     pollMeta();

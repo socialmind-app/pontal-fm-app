@@ -60,6 +60,7 @@
   var playStartedAt = 0;
 
   function setState(state, text) {
+    if (window.PontalVisita && !document.documentElement.classList.contains("modo-embed")) window.PontalVisita.tocando(state !== "idle");
     body.classList.toggle("is-playing", state === "playing");
     body.classList.toggle("is-loading", state === "loading");
     $("npStatus").textContent = text;
@@ -105,6 +106,7 @@
     retries = 0;
     playStartedAt = Date.now();
     track("play");
+    if (window.PontalVisita) window.PontalVisita.play("/app");
     if (adDue()) {
       mode = "ad";
       localStorage.setItem("pontal-ultimo-spot", String(Date.now()));

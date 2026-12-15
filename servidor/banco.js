@@ -36,7 +36,12 @@ async function preparar() {
     `CREATE INDEX IF NOT EXISTS versoes_chave ON versoes (chave, id DESC)`,
     `CREATE TABLE IF NOT EXISTS imagens (id text PRIMARY KEY, tipo text NOT NULL, dados bytea NOT NULL, criado timestamptz NOT NULL DEFAULT now())`,
     `CREATE TABLE IF NOT EXISTS usuarios (email text PRIMARY KEY, nome text, senha text, senha_em timestamptz, criado timestamptz NOT NULL DEFAULT now(), ultimo_acesso timestamptz)`,
-    `CREATE TABLE IF NOT EXISTS config (chave text PRIMARY KEY, valor text NOT NULL)`
+    `CREATE TABLE IF NOT EXISTS config (chave text PRIMARY KEY, valor text NOT NULL)`,
+    // visitas do site novo: uma linha quando alguém abre uma tela ou dá play
+    `CREATE TABLE IF NOT EXISTS visitas (id bigserial PRIMARY KEY, visitante text NOT NULL, pagina text NOT NULL, evento text NOT NULL, criado timestamptz NOT NULL DEFAULT now())`,
+    `CREATE INDEX IF NOT EXISTS visitas_criado ON visitas (criado)`,
+    // quem está com o site aberto agora (uma linha por pessoa, só atualiza a hora)
+    `CREATE TABLE IF NOT EXISTS presenca (visitante text PRIMARY KEY, visto timestamptz NOT NULL DEFAULT now())`
   ];
   for (const c of comandos) await query(c);
 }
