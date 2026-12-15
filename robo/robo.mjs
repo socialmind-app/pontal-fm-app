@@ -14,15 +14,22 @@ const FONTES = [
   { nome: "Tribuna Online", url: "https://tribunaonline.com.br/feed", area: "es" },
   { nome: "ES Hoje", url: "https://eshoje.com.br/feed/", area: "es" },
   { nome: "Agência Brasil", url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml", area: "brasil" },
-  // Linhares: o Google Notícias junta G1, A Gazeta, Tribuna, prefeitura e sites da cidade
-  { nome: "Google Notícias", url: "https://news.google.com/rss/search?q=Linhares+ES+when:3d&hl=pt-BR&gl=BR&ceid=BR:pt-419", area: "regiao", google: true },
-  { nome: "Google Notícias", url: "https://news.google.com/rss/search?q=Linhares+(pol%C3%ADcia+OR+preso+OR+crime+OR+PM)+when:3d&hl=pt-BR&gl=BR&ceid=BR:pt-419", area: "regiao", google: true }
+  // Linhares: o Bing Notícias junta G1, A Gazeta, Tribuna, Folha Vitória, prefeitura e sites da cidade
+  // (manda a foto e o link direto do site de cada notícia)
+  { nome: "Bing Notícias", url: "https://www.bing.com/news/search?q=Linhares+ES&format=rss&setlang=pt-BR&cc=BR", area: "regiao", busca: true },
+  { nome: "Bing Notícias", url: "https://www.bing.com/news/search?q=Linhares+Esp%C3%ADrito+Santo&format=rss&setlang=pt-BR&cc=BR", area: "regiao", busca: true },
+  { nome: "Bing Notícias", url: "https://www.bing.com/news/search?q=Linhares+pol%C3%ADcia&format=rss&setlang=pt-BR&cc=BR", area: "regiao", busca: true },
+  { nome: "Bing Notícias", url: "https://www.bing.com/news/search?q=Linhares+preso&format=rss&setlang=pt-BR&cc=BR", area: "regiao", busca: true },
+  { nome: "Bing Notícias", url: "https://www.bing.com/news/search?q=Linhares+Pol%C3%ADcia+Civil&format=rss&setlang=pt-BR&cc=BR", area: "regiao", busca: true },
+  { nome: "Bing Notícias", url: "https://www.bing.com/news/search?q=Linhares+PM&format=rss&setlang=pt-BR&cc=BR", area: "regiao", busca: true },
+  { nome: "Bing Notícias", url: "https://www.bing.com/news/search?q=Linhares+crime&format=rss&setlang=pt-BR&cc=BR", area: "regiao", busca: true },
+  { nome: "Bing Notícias", url: "https://www.bing.com/news/search?q=Linhares+prefeitura&format=rss&setlang=pt-BR&cc=BR", area: "regiao", busca: true },
+  { nome: "Bing Notícias", url: "https://www.bing.com/news/search?q=Linhares+ES+not%C3%ADcias&format=rss&setlang=pt-BR&cc=BR", area: "regiao", busca: true }
 ];
 const STATS = "https://stm23.voxhd.com.br:12594/stats?sid=1&json=1";
 
 // Linhares (e os distritos): vão para a aba "Linhares"
 const LINHARES = /\b(linhares|regenc[ií]a|pontal do ipiranga|povoa[çc][aã]o|bebedouro|desengano|rio quartel|s[aã]o rafael|baixo quartel)\b/i;
-const SO_LINHARES = /\blinhares\b/i;
 // Notícia policial: de Linhares entra (com a etiqueta "Polícia"); de fora fica de fora
 const POLICIAL = /(pol[ií]cia|policia(l|is)|\bpm\b|preso|presa|presos|pris[aã]o|apreens|apreendid|tr[aá]fico|droga|assalt|roub|furt|crime|criminos|suspeit|delegacia|homic[ií]d|assassin|morto a tiros|mortos a tiros|baleado|tiroteio|latroc[ií]n|feminic[ií]d|esfaque|execu[çc][aã]o|chacina|foragid|mandado|flagrante)/i;
 // Fora de Linhares, continua como antes: só as policiais pesadas ficam de fora
@@ -89,26 +96,33 @@ async function noticias() {
       let n = 0;
       for (const it of itens) {
         let titulo = texto(tag(it, "title"));
-        const link = texto(tag(it, "link")) || texto(tag(it, "guid"));
+        let link = texto(tag(it, "link")) || texto(tag(it, "guid"));
+        let foto = "";
+        if (f.busca) {
+          // o Bing manda um link de clique com o endereço verdadeiro dentro (url=...)
+          const real = /[?&]url=([^&]+)/.exec(link);
+          if (real) { try { link = decodeURIComponent(real[1]); } catch { /* mantém */ } }
+          const im = texto(tag(it, "News:Image"));
+          if (/^https?:\/\/www\.bing\.com\/th\?/.test(im)) foto = im.replace(/^http:/, "https:") + "&w=640&h=360&c=7";
+        }
         if (!titulo || !/^https?:\/\//.test(link)) continue;
         let resumo = cortar(texto(tag(it, "description")), MAX_RESUMO);
         let fonte = f.nome;
-        if (f.google) {
-          // no Google o título vem "Manchete - Nome do site" e o resumo repete a manchete
-          const src = texto(tag(it, "source"));
-          if (src) { fonte = src; titulo = titulo.replace(new RegExp("\\s+[-–]\\s+" + src.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$"), ""); }
-          resumo = "";
+        if (f.busca) {
+          const src = texto(tag(it, "News:Source"));
+          if (src) fonte = src;
         }
         if (/^\s*[a-z0-9.-]+\.(com|br|net)/i.test(fonte)) fonte = fonte.replace(/^www\./, "");
         const tudo = titulo + " " + resumo;
         if (EVITAR_SEMPRE.test(tudo)) continue;
-        const deLinhares = f.google ? SO_LINHARES.test(tudo) || LINHARES.test(tudo) : LINHARES.test(tudo);
-        if (f.google && !deLinhares) continue;            // busca do Google que não é de Linhares
+        const deLinhares = LINHARES.test(tudo);
+        if (f.busca && !deLinhares) continue;             // resultado da busca que não é de Linhares
         if (!deLinhares && PESADO.test(tudo)) continue;   // crime pesado de fora não entra
         const policial = deLinhares && POLICIAL.test(tudo);
         const data = new Date(texto(tag(it, "pubDate")) || texto(tag(it, "dc:date")) || Date.now());
-        if (isNaN(data) || Date.now() - data > 4 * 86400000) continue;
-        const n0 = { titulo, resumo, link, fonte, area: deLinhares ? "regiao" : f.area, data: data.toISOString(), imagem: imagem(it) };
+        // Linhares: até 10 dias (tem menos notícia); o resto: até 4 dias
+        if (isNaN(data) || Date.now() - data > (deLinhares ? 10 : 4) * 86400000) continue;
+        const n0 = { titulo, resumo, link, fonte, area: deLinhares ? "regiao" : f.area, data: data.toISOString(), imagem: imagem(it) || foto };
         if (policial) n0.policial = true;
         todas.push(n0);
         if (++n >= MAX_POR_FONTE) break;
@@ -121,12 +135,12 @@ async function noticias() {
   const vistos = new Set();
   const unicas = todas.sort((a, b) => b.data.localeCompare(a.data))
     .filter((n) => { const k = chave(n.titulo); if (vistos.has(k)) return false; vistos.add(k); return true; });
-  // Linhares tem lugar garantido (até 25); o resto completa até o total
-  const daCidade = unicas.filter((n) => n.area === "regiao").slice(0, 25);
+  // Linhares tem lugar garantido (até 30); o resto completa até o total
+  const daCidade = unicas.filter((n) => n.area === "regiao").slice(0, 30);
   const outras = unicas.filter((n) => n.area !== "regiao").slice(0, MAX_TOTAL);
   const lista = daCidade.concat(outras).sort((a, b) => b.data.localeCompare(a.data));
-  // sem foto e com link direto do site (o Google esconde o link verdadeiro): busca na página, até 20
-  const semFoto = lista.filter((n) => !n.imagem && !/news\.google\./.test(n.link)).slice(0, 20);
+  // sem foto: busca a foto principal na página da notícia, até 20
+  const semFoto = lista.filter((n) => !n.imagem && /^https:\/\//.test(n.link)).slice(0, 20);
   await Promise.all(semFoto.map(async (n) => { n.imagem = await fotoDaPagina(n.link); }));
   return { atualizado: new Date().toISOString(), fontes: [...new Set(FONTES.map((f) => f.nome))], noticias: lista };
 }
