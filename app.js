@@ -190,13 +190,21 @@
   // tocar sozinho ao abrir (o navegador pode bloquear: aí começa no primeiro toque)
   if (!EMBED) (function () {
     var eventos = ["click", "touchend", "keydown"];
-    function primeiroToque(e) {
-      eventos.forEach(function (ev) { document.removeEventListener(ev, primeiroToque, true); });
+    var pausou = false;
+    function desligarAuto() {
+      eventos.forEach(function (ev) { document.removeEventListener(ev, aoTocarNaTela, true); });
+    }
+    function aoTocarNaTela(e) {
+      if (pausou || !audio.paused) { desligarAuto(); return; }
       var alvo = e && e.target && e.target.closest ? e.target : null;
       if (alvo && alvo.closest("[data-toggle], #heroPlay, input[type=range]")) return;
       if (!wantPlay) play();
     }
-    eventos.forEach(function (ev) { document.addEventListener(ev, primeiroToque, true); });
+    audio.addEventListener("playing", desligarAuto);
+    $$("[data-toggle], #heroPlay").forEach(function (b) {
+      b.addEventListener("click", function () { if (wantPlay) pausou = true; }, true);
+    });
+    eventos.forEach(function (ev) { document.addEventListener(ev, aoTocarNaTela, true); });
     setTimeout(function () { if (!wantPlay) play(); }, 300);
   })();
   $("heroPlay").addEventListener("click", function () {

@@ -62,6 +62,7 @@
 
   // ---------- player (com o spot do anunciante antes do ao vivo, igual ao app) ----------
   var audio = null, tocando = false, carregando = false, modo = "live";
+  var pararAuto = function () {};   // desliga o "toca no primeiro toque" quando a rádio começa
   // volume da rádio, separado do volume do celular. No iPhone o Safari não deixa
   // mudar audio.volume, então lá o som passa por um "botão de ganho" (Web Audio).
   var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -126,7 +127,7 @@
         try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* ok */ }
       }
       aplicarVolume();
-      audio.addEventListener("playing", function () { tocando = true; carregando = false; setBotoes(); });
+      audio.addEventListener("playing", function () { tocando = true; carregando = false; setBotoes(); pararAuto(); });
       audio.addEventListener("waiting", function () { carregando = true; setBotoes(); });
       audio.addEventListener("pause", function () { tocando = false; carregando = false; setBotoes(); });
       audio.addEventListener("ended", function () { if (modo === "ad") aoVivo(); });
@@ -167,15 +168,21 @@
   // ---------- tocar sozinho ao abrir o link ----------
   // O navegador pode bloquear som automático (sobretudo no celular). Então:
   // tenta tocar na hora; se bloquear, começa no primeiro toque em qualquer lugar.
+  // Rolar a página não vale como permissão no celular, então continua tentando
+  // a cada toque até a rádio começar de verdade (ou a pessoa apertar pausar).
   (function () {
     var eventos = ["click", "touchend", "keydown"];
-    function primeiroToque(e) {
-      eventos.forEach(function (ev) { document.removeEventListener(ev, primeiroToque, true); });
+    function desligarAuto() {
+      eventos.forEach(function (ev) { document.removeEventListener(ev, aoTocarNaTela, true); });
+    }
+    function aoTocarNaTela(e) {
+      if (tocando || pausouSozinho) { desligarAuto(); return; }
       var alvo = e && e.target && e.target.closest ? e.target : null;
       if (alvo && alvo.closest(".js-play, .js-vol")) return;   // esses já cuidam do som
-      if (!tocando && !carregando && !pausouSozinho) play();
+      if (!carregando) play();
     }
-    eventos.forEach(function (ev) { document.addEventListener(ev, primeiroToque, true); });
+    eventos.forEach(function (ev) { document.addEventListener(ev, aoTocarNaTela, true); });
+    pararAuto = desligarAuto;
     setTimeout(function () { if (!tocando && !carregando && !pausouSozinho) play(); }, 300);
   })();
 
