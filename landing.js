@@ -75,6 +75,7 @@
     audio.play().catch(function () { carregando = false; setBotoes(); });
   }
   function setBotoes() {
+    avisarTela();
     $$(".js-play").forEach(function (b) {
       b.querySelector("use").setAttribute("href", tocando || carregando ? "#i-pause" : "#i-play");
       var txt = b.querySelector("span");
@@ -121,6 +122,52 @@
   }
   $$(".js-play").forEach(function (b) {
     b.addEventListener("click", function () { if (tocando || carregando) pause(); else play(); });
+  });
+
+  // ---------- telas do app abertas POR CIMA do site ----------
+  // Trocar de página desliga o som. Então cada card abre a tela do app numa
+  // camada por cima, e a rádio continua tocando aqui embaixo.
+  var camada = null, quadro = null;
+  function avisarTela() {
+    if (quadro && quadro.contentWindow) {
+      quadro.contentWindow.postMessage({ pontal: "estado", tocando: tocando, carregando: carregando }, location.origin);
+    }
+  }
+  function abrirTela(hash) {
+    if (!camada) {
+      camada = document.createElement("div"); camada.className = "tela-app";
+      quadro = document.createElement("iframe"); quadro.title = C.nome;
+      quadro.src = "ouvinte.html?card=1&embed=1" + hash;
+      camada.appendChild(quadro); document.body.appendChild(camada);
+    } else {
+      try { quadro.contentWindow.location.replace("ouvinte.html?card=1&embed=1" + hash); }
+      catch (e) { quadro.src = "ouvinte.html?card=1&embed=1" + hash; }
+    }
+    camada.hidden = false;
+    document.documentElement.classList.add("com-tela");
+    try { history.pushState({ telaApp: true }, ""); } catch (e) { /* sem histórico */ }
+    setTimeout(avisarTela, 300);
+  }
+  function fecharTela() {
+    if (!camada || camada.hidden) return;
+    camada.hidden = true;
+    document.documentElement.classList.remove("com-tela");
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="ouvinte.html?card=1#"]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    abrirTela(a.getAttribute("href").slice(a.getAttribute("href").indexOf("#")));
+  });
+  // voltar do celular (gesto ou botão) fecha a tela em vez de sair do site
+  window.addEventListener("popstate", function () { fecharTela(); });
+  window.addEventListener("message", function (e) {
+    if (e.origin !== location.origin || !e.data || !e.data.pontal) return;
+    var t = e.data.pontal;
+    if (t === "fechar") fecharTela();
+    else if (t === "tocar") { if (!tocando && !carregando) play(); }
+    else if (t === "parar") pause();
+    else if (t === "pronto") avisarTela();
   });
 
   // ---------- tocando agora + capa ----------

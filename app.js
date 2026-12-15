@@ -137,6 +137,23 @@
 
   function toggle() { if (wantPlay) stop(); else play(); }
 
+  // Aberto por cima do site (modo-embed): quem toca é o site. Os botões daqui
+  // (e o timer de desligar) só mandam o recado, e assim a rádio nunca para ao trocar de tela.
+  var EMBED = document.documentElement.classList.contains("modo-embed");
+  function avisarSite(o) { try { window.parent.postMessage(o, location.origin); } catch (e) { /* sem site */ } }
+  if (EMBED) {
+    play = function () { wantPlay = true; setState("loading", "Conectando…"); avisarSite({ pontal: "tocar" }); };
+    stop = function () { wantPlay = false; setState("idle", "Pausado"); avisarSite({ pontal: "parar" }); };
+    toggle = function () { if (wantPlay) stop(); else play(); };
+    window.addEventListener("message", function (e) {
+      if (e.origin !== location.origin || !e.data || e.data.pontal !== "estado") return;
+      wantPlay = !!(e.data.tocando || e.data.carregando);
+      setState(e.data.tocando ? "playing" : e.data.carregando ? "loading" : "idle",
+        e.data.tocando ? "Ao vivo" : e.data.carregando ? "Conectando…" : "Pausado");
+    });
+    avisarSite({ pontal: "pronto" });
+  }
+
   function scheduleRetry() {
     if (!wantPlay) return;
     clearTimeout(retryTimer);
@@ -627,6 +644,7 @@
   // seta de voltar (modo card): volta para onde a pessoa estava; se abriu direto, vai para o site
   var bVoltar = $("voltarCard");
   if (bVoltar) bVoltar.addEventListener("click", function () {
+    if (EMBED) { avisarSite({ pontal: "fechar" }); return; }
     var veioDoSite = document.referrer && document.referrer.indexOf(location.origin) === 0;
     if (veioDoSite && history.length > 1) history.back();
     else location.href = "./#tudo";
