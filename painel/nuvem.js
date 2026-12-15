@@ -221,6 +221,10 @@
           if (!window.google || !google.accounts || !google.accounts.id || !caixaGoogle.isConnected) return;
           google.accounts.id.initialize({
             client_id: j.google,
+            // No Chrome, o próprio navegador mostra as contas (sem janelinha que pode ficar branca).
+            use_fedcm_for_button: true,
+            use_fedcm_for_prompt: true,
+            itp_support: true,
             callback: function (resp) {
               msg.textContent = "Entrando com o Google…"; avisarLento();
               pedir("POST", "/api/entrar-google", { credencial: resp.credential })
