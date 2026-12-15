@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Painel Pontal">
-  <link rel="stylesheet" href="painel.css">
+  <link rel="stylesheet" href="painel.css?v=33">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -50,16 +50,12 @@
         <div><strong>Pontal FM</strong><small>Painel da direção</small></div>
       </div>
       <nav class="nav" id="nav" aria-label="Seções do painel">
-        <button type="button" data-page="geral" class="active"><svg class="i"><use href="#i-grid"/></svg>Visão geral</button>
+        <button type="button" data-page="inicio" class="active"><svg class="i"><use href="#i-grid"/></svg>Início</button>
         <button type="button" data-page="audiencia"><svg class="i"><use href="#i-chart"/></svg>Audiência</button>
-        <button type="button" data-page="ouvintes"><svg class="i"><use href="#i-users"/></svg>Ouvintes</button>
+        <button type="button" data-page="conteudo"><svg class="i"><use href="#i-globe"/></svg>Conteúdo do app</button>
         <button type="button" data-page="anunciantes"><svg class="i"><use href="#i-briefcase"/></svg>Anunciantes</button>
-        <button type="button" data-page="publicidade"><svg class="i"><use href="#i-megaphone"/></svg>Publicidade</button>
-        <button type="button" data-page="site"><svg class="i"><use href="#i-globe"/></svg>Conteúdo do site</button>
-        <button type="button" data-page="notificacoes"><svg class="i"><use href="#i-bell"/></svg>Notificações</button>
-        <button type="button" data-page="sorteios"><svg class="i"><use href="#i-gift"/></svg>Sorteios</button>
-        <button type="button" data-page="campanhas"><svg class="i"><use href="#i-flag"/></svg>Campanhas</button>
-        <button type="button" data-page="teste"><svg class="i"><use href="#i-headphones"/></svg>Teste de escuta</button>
+        <button type="button" data-page="avisos"><svg class="i"><use href="#i-bell"/></svg>Avisos e sorteios</button>
+        <button type="button" data-page="transmissao"><svg class="i"><use href="#i-headphones"/></svg>Transmissão</button>
       </nav>
       <a class="side-link" href="../" target="_blank" rel="noopener"><svg class="i"><use href="#i-external"/></svg>Abrir o site da rádio</a>
     </aside>
@@ -67,7 +63,7 @@
     <main class="main">
       <header class="top">
         <div>
-          <h1 id="pageTitle">Visão geral</h1>
+          <h1 id="pageTitle">Início</h1>
           <p class="sub" id="pageSub"></p>
         </div>
         <div class="live-chip" id="liveChip" title="Dados do servidor da rádio">
@@ -75,7 +71,7 @@
         </div>
       </header>
 
-      <div class="demo-note" id="demoNote">
+      <div class="demo-note" id="demoNote" hidden>
         <svg class="i"><use href="#i-alert"/></svg>
         <p>Nada aqui é inventado. <span class="tag-real">AO VIVO</span> e <span class="tag-real">REAL</span> vêm do servidor da rádio. <span class="tag-man">VOCÊS PREENCHEM</span> são dados que a rádio cadastra aqui no painel. <span class="tag-demo">AGUARDA BANCO</span> fica em branco até o banco de dados de ouvintes ser ligado.</p>
       </div>
@@ -90,6 +86,6 @@
 
   <script src="../config.js"></script>
   <script src="../conteudo.js"></script>
-  <script src="nuvem.js?v=2"></script>
+  <script src="nuvem.js?v=3"></script>
 </body>
 </html>

@@ -688,7 +688,7 @@
       bCard.body.innerHTML = "";
       var list = h("div", { class: "items" });
       K.banners.forEach(function (b, i) {
-        var sw = thumbEdit(b, TAM_BANNER, drawBanners); if (!b.imagem) sw.style.background = "linear-gradient(135deg," + b.cores[0] + "," + b.cores[1] + ")";
+        var sw = thumbEdit(b, TAM_BANNER, drawBanners, b.arte ? "arte" : "imagem"); if (!b.imagem && !b.arte) sw.style.background = "linear-gradient(135deg," + b.cores[0] + "," + b.cores[1] + ")";
         list.appendChild(h("div", { class: "item" }, [sw,
           h("div", { class: "it-main" }, [h("strong", { text: b.titulo }), h("small", { text: b.anunciante + " · " + b.texto })]),
           toggle(b.ativo, "Banner ativo", function (v) { b.ativo = v; saveConteudo(); }),
@@ -1126,7 +1126,7 @@
       list.appendChild(row("Formato", d.content === "audio/mpeg" ? "MP3" : d.content));
       list.appendChild(row("Ouvintes agora", nf.format(d.currentlisteners) + " (pico " + d.peaklisteners + ")"));
       list.appendChild(row("No ar sem parar há", uptime(d.streamuptime)));
-      list.appendChild(row("Tocando agora (bruto)", d.songtitle || "—"));
+      list.appendChild(row("Música tocando agora", d.songtitle || "—"));
     }
     liveHooks.push(drawStatus);
     drawStatus();
@@ -1288,33 +1288,183 @@
   // ===================================================================
   //  NAVEGAÇÃO
   // ===================================================================
+  //  O painel tem 6 seções. Cada uma junta pedaços das telas antigas
+  //  (que continuam fazendo o trabalho de salvar) em abas simples.
   var holder = $("pages");
+
+  // nomes antigos -> onde estão agora (as telas antigas chamam renderPage("anunciantes") etc.)
+  var ALIAS = {
+    geral: "inicio", ouvintes: "audiencia/radio", site: "conteudo/noticias", publicidade: "conteudo/banners",
+    notificacoes: "avisos/avisos", sorteios: "avisos/sorteios", campanhas: "anunciantes/campanhas",
+    teste: "transmissao", anunciantes: "anunciantes/contratos"
+  };
+  // quadros que só aparecem quando têm o que mostrar
+  var SOMEM_VAZIOS = ["Crescimento mensal", "Cidades dos ouvintes", "Locutores mais populares", "Desempenho dos anúncios", "Como esses números vão funcionar"];
+  function tituloDe(el) {
+    var t = el.querySelector && el.querySelector(".card-head h2, .k-label span");
+    return t ? t.textContent.trim() : "";
+  }
+  // desenha uma tela antiga e fica só com os quadros pedidos
+  function pegar(nome, g, manter, tirar) {
+    var tmp = h("div");
+    PAGES[nome](tmp);
+    Array.prototype.slice.call(tmp.children).forEach(function (c) {
+      var t = tituloDe(c);
+      if (t === "Salvo direto no site") return;                       // o aviso "Tudo salvo" já mostra isso
+      if (t === "Publicar alterações") { g.appendChild(c); return; }  // só sem servidor
+      if (manter && manter.indexOf(t) < 0) return;
+      if (tirar && tirar.indexOf(t) >= 0) return;
+      if (SOMEM_VAZIOS.indexOf(t) >= 0 && c.querySelector(".empty-state")) return;
+      g.appendChild(c);
+    });
+  }
+  function ajuda(g, txt) { g.appendChild(h("p", { class: "ajuda span-12", text: txt })); }
+
+  // barra de abas no alto da seção
+  function abas(g, secao, lista, atual) {
+    var aba = lista.filter(function (a) { return a.id === atual; })[0] || lista[0];
+    var barra = h("div", { class: "abas span-12", role: "tablist" });
+    lista.forEach(function (a) {
+      barra.appendChild(h("button", {
+        type: "button", role: "tab", class: "aba" + (a === aba ? " on" : ""), "aria-selected": a === aba ? "true" : "false",
+        onclick: function () { renderPage(secao + "/" + a.id); }
+      }, [a.nome]));
+    });
+    g.appendChild(barra);
+    if (aba.ajuda) ajuda(g, aba.ajuda);
+    aba.desenhar(g);
+    return aba.id;
+  }
+
+  // números do site para o Início (visitantes e plays de hoje)
+  function numerosDoSite(pronto) {
+    var API = String(C.api || "").replace(/\/+$/, ""), cr = "";
+    try { cr = localStorage.getItem("pontal-painel-cracha") || ""; } catch (e) { /* ignora */ }
+    if (!API || !cr) return;
+    fetch(API + "/api/estatisticas", { headers: { Authorization: "Bearer " + cr }, cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.novo) pronto(d.novo); }).catch(function () { /* sem rede */ });
+  }
+
+  var SECOES = {
+    inicio: {
+      titulo: "Início", sub: "Como a rádio está agora e atalhos para o que mais se faz",
+      desenhar: function (g) {
+        var k1 = kpi({ label: "Ouvindo agora", value: "—", foot: "Pessoas com a rádio tocando" });
+        var k2 = kpi({ label: "No ar agora", value: "—", foot: "Pela programação" });
+        var k3 = kpi({ label: "Visitantes hoje", value: "—", foot: "No site e no app" });
+        var k4 = kpi({ label: "Plays hoje", value: "—", foot: "Vezes que deram play" });
+        [k1, k2, k3, k4].forEach(function (k) { g.appendChild(k.el); });
+        var agora = programaDe(partes(Date.now()));
+        k2.val.textContent = agora || "—";
+        k2.val.classList.add("k-texto");
+        liveHooks.push(function () { if (live.stats) k1.val.textContent = nf.format(live.stats.currentlisteners); });
+        numerosDoSite(function (n) {
+          k3.val.textContent = nf.format(n.visitantes || 0);
+          k4.val.textContent = nf.format(n.plays || 0);
+        });
+
+        // atalhos
+        var at = card({ title: "O que você quer fazer?", span: 4 });
+        [["Publicar uma notícia", "conteudo/noticias", "plus"], ["Trocar um banner", "conteudo/banners", "image"], ["Colocar uma oferta", "conteudo/ofertas", "gift"],
+          ["Mandar aviso no celular", "avisos/avisos", "send"], ["Cadastrar anunciante", "anunciantes/contratos", "briefcase"], ["Fazer um sorteio", "avisos/sorteios", "gift"]]
+          .forEach(function (x) {
+            at.body.appendChild(h("button", { class: "atalho", type: "button", onclick: function () { renderPage(x[1]); window.scrollTo(0, 0); } }, [icon(x[2]), x[0]]));
+          });
+        g.appendChild(at.el);
+        pegar("geral", g, ["Ouvintes simultâneos"]);
+        var grafico = g.lastChild;
+        if (grafico && grafico.querySelector) {
+          grafico.querySelector(".card-head h2").textContent = "Ouvintes nas últimas 2 horas";
+          grafico.querySelector(".card-head p").textContent = "Atualiza sozinho a cada 10 segundos";
+        }
+      }
+    },
+    audiencia: {
+      titulo: "Audiência", sub: "Quantas pessoas ouvem a rádio e visitam o site",
+      desenhar: function (g, aba) {
+        return abas(g, "audiencia", [
+          { id: "radio", nome: "Ouvintes da rádio", ajuda: "Números do servidor da rádio. Os gráficos usam a média dos últimos 30 dias.",
+            desenhar: function (gg) {
+              pegar("geral", gg, null, ["Ouvintes simultâneos", "Horários de maior audiência", "No site agora", "Visitantes hoje", "Páginas vistas hoje", "Plays hoje", "Visitantes do site na semana", "Páginas mais vistas hoje"]);
+              pegar("audiencia", gg, ["Mapa de audiência da semana", "Locutores mais populares"]);
+            } },
+          { id: "site", nome: "Site e app", ajuda: "Quem abriu o site pontalfmlinhares.com.br ou o app. Não guardamos nome nem e-mail de ninguém.",
+            desenhar: function (gg) { visitasDoSite(gg); } }
+        ], aba);
+      }
+    },
+    conteudo: {
+      titulo: "Conteúdo do app", sub: "Tudo o que o ouvinte vê no site e no app",
+      desenhar: function (g, aba) {
+        var ajudaSalva = NUVEM ? " Tudo o que você muda vai sozinho para o site." : "";
+        return abas(g, "conteudo", [
+          { id: "noticias", nome: "Notícias", ajuda: "Notícias da Pontal aparecem antes das notícias automáticas." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Notícias da Pontal"]); } },
+          { id: "banners", nome: "Banners", ajuda: "Artes dos patrocinadores que passam no alto do app." + ajudaSalva, desenhar: function (gg) { pegar("publicidade", gg, ["Banners do app"]); } },
+          { id: "ofertas", nome: "Ofertas", ajuda: "Descontos e cupons das lojas parceiras para os ouvintes." + ajudaSalva, desenhar: function (gg) { pegar("publicidade", gg, ["Ofertas exclusivas"]); } },
+          { id: "eventos", nome: "Eventos", ajuda: "Shows, festas e ações da rádio." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Eventos"]); } },
+          { id: "recados", nome: "Recados", ajuda: "Recados dos ouvintes que aparecem no mural do app." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Mural de recados"]); } },
+          { id: "podcasts", nome: "Podcasts", ajuda: "Programas gravados para ouvir quando quiser." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Podcasts"]); } },
+          { id: "equipe", nome: "Equipe", ajuda: "Locutores e equipe da rádio, com foto." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Equipe"]); } },
+          { id: "galeria", nome: "Galeria", ajuda: "Fotos da rádio e dos eventos." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Galeria"]); } },
+          { id: "sobre", nome: "Sobre", ajuda: "O texto de apresentação da rádio." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Sobre a rádio"]); } }
+        ], aba);
+      }
+    },
+    anunciantes: {
+      titulo: "Anunciantes", sub: "Quem anuncia, quanto paga e o que está no ar",
+      desenhar: function (g, aba) {
+        return abas(g, "anunciantes", [
+          { id: "contratos", nome: "Contratos e pagamentos", ajuda: "Cadastre cada anunciante e marque quando pagar.", desenhar: function (gg) { pegar("anunciantes", gg); } },
+          { id: "patrocinios", nome: "Patrocínio de programas", desenhar: function (gg) { pegar("publicidade", gg, ["Patrocínio de programas"]); } },
+          { id: "audio", nome: "Anúncios em áudio", desenhar: function (gg) { pegar("publicidade", gg, ["Publicidade em áudio"]); } },
+          { id: "campanhas", nome: "Campanhas", desenhar: function (gg) { pegar("campanhas", gg); } }
+        ], aba);
+      }
+    },
+    avisos: {
+      titulo: "Avisos e sorteios", sub: "Falar com os ouvintes pelo celular e sortear prêmios",
+      desenhar: function (g, aba) {
+        return abas(g, "avisos", [
+          { id: "avisos", nome: "Avisos no celular", ajuda: "O aviso chega no celular de quem instalou o app e aceitou receber.", desenhar: function (gg) { pegar("notificacoes", gg); } },
+          { id: "sorteios", nome: "Sorteios", desenhar: function (gg) { pegar("sorteios", gg); } }
+        ], aba);
+      }
+    },
+    transmissao: {
+      titulo: "Transmissão", sub: "Confere se a rádio está no ar e chegando bem aos ouvintes",
+      desenhar: function (g) { pegar("teste", g); }
+    }
+  };
+
   function renderPage(name) {
+    name = String(name || "inicio");
+    if (ALIAS[name]) name = ALIAS[name];
+    var pedacos = name.split("/"), secao = SECOES[pedacos[0]] ? pedacos[0] : "inicio";
     liveHooks = [];
     holder.innerHTML = "";
     var grid = h("div", { class: "grid page active" });
-    PAGES[name](grid);
+    var aba = SECOES[secao].desenhar(grid, pedacos[1]);
     holder.appendChild(grid);
-    $("pageTitle").textContent = TITLES[name];
-    $("pageSub").textContent = SUBS[name];
-    document.title = TITLES[name] + " · Painel Pontal FM";
+    $("pageTitle").textContent = SECOES[secao].titulo;
+    $("pageSub").textContent = SECOES[secao].sub;
+    document.title = SECOES[secao].titulo + " · Painel Pontal FM";
     Array.prototype.forEach.call(document.querySelectorAll("#nav button"), function (b) {
-      var on = b.dataset.page === name;
+      var on = b.dataset.page === secao;
       b.classList.toggle("active", on);
       if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
     liveHooks.forEach(function (fn) { fn(); });
-    if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
+    var hash = "#" + secao + (aba ? "/" + aba : "");
+    if (location.hash !== hash) history.replaceState(null, "", hash);
   }
   Array.prototype.forEach.call(document.querySelectorAll("#nav button"), function (b) {
     b.addEventListener("click", function () { renderPage(b.dataset.page); window.scrollTo(0, 0); });
   });
 
-  var start = (location.hash || "#geral").slice(1);
-  renderPage(PAGES[start] ? start : "geral");
+  renderPage((location.hash || "#inicio").slice(1));
   carregarHistorico().then(function () {
-    var atual = (location.hash || "#geral").slice(1);
-    if (historico.length && (atual === "geral" || atual === "audiencia")) renderPage(atual);
+    var atual = (location.hash || "#inicio").slice(1);
+    if (historico.length && (/^inicio/.test(atual) || /^audiencia(\/radio)?$/.test(atual))) renderPage(atual);
   });
   pollLive();
 })();
