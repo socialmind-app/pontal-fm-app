@@ -209,15 +209,48 @@
         .then(function (j) { clearTimeout(lento); aposEntrar(j); }, function (er) { clearTimeout(lento); erro(fPrimeiro, er, "Criar senha e entrar"); });
     });
 
+    // botão "Entrar com o Google" (aparece quando o servidor tem o ID do Google)
+    var caixaGoogle = el("div", { class: "nuvem-google", hidden: "hidden" }, [
+      el("div", { class: "nuvem-google-btn" }),
+      el("p", { class: "nuvem-ou", text: "ou entre com e-mail e senha" })
+    ]);
+    function ligarGoogle() {
+      pedir("GET", "/api/config").then(function (j) {
+        if (!j || !j.google) return;
+        function desenhar() {
+          if (!window.google || !google.accounts || !google.accounts.id || !caixaGoogle.isConnected) return;
+          google.accounts.id.initialize({
+            client_id: j.google,
+            callback: function (resp) {
+              msg.textContent = "Entrando com o Google…"; avisarLento();
+              pedir("POST", "/api/entrar-google", { credencial: resp.credential })
+                .then(function (r) { clearTimeout(lento); aposEntrar(r); }, function (er) {
+                  clearTimeout(lento);
+                  msg.textContent = er.rede ? "Não consegui falar com o servidor. Confira a internet e tente de novo." : er.message;
+                });
+            }
+          });
+          google.accounts.id.renderButton(caixaGoogle.querySelector(".nuvem-google-btn"),
+            { theme: "filled_black", size: "large", shape: "pill", text: "signin_with", locale: "pt-BR", width: 280 });
+          caixaGoogle.hidden = false;
+        }
+        if (window.google && google.accounts && google.accounts.id) { desenhar(); return; }
+        var s = document.createElement("script");
+        s.src = "https://accounts.google.com/gsi/client"; s.async = true; s.onload = desenhar;
+        document.head.appendChild(s);
+      }, function () { /* sem servidor agora: fica só e-mail e senha */ });
+    }
+
     tela = el("div", { class: "nuvem-tela" }, [
       el("div", { class: "nuvem-caixa card" }, [
         el("img", { src: "../assets/icon-192.png", alt: "", width: "64", height: "64" }),
         el("h1", { text: "Painel da Pontal FM" }),
         el("p", { class: "nuvem-sub", text: "Entre para mexer no site e no aplicativo." }),
-        msg, fEntrar, fPrimeiro, trocar
+        msg, caixaGoogle, fEntrar, fPrimeiro, trocar
       ])
     ]);
     document.body.appendChild(tela);
+    ligarGoogle();
     (emailSalvo ? fEntrar.senha : fEntrar.email).focus();
   }
 

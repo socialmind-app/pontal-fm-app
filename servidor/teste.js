@@ -2,6 +2,7 @@
 "use strict";
 process.env.ADMIN_EMAILS = "dono@teste.com, outra@teste.com";
 process.env.CODIGO_ACESSO = "codigo-de-teste-123";
+process.env.GOOGLE_CLIENT_ID = "id-do-google-de-teste";
 process.env.PORT = "0";
 delete process.env.DATABASE_URL;
 const assert = require("assert");
@@ -62,6 +63,28 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 
   const v = (await banco.query("SELECT count(*)::int AS n FROM versoes WHERE chave = 'conteudo'")).rows[0].n; assert.equal(v, 1); console.log("ok  guarda versões anteriores");
 
+  // ---- entrar com o Google (o Google de verdade é trocado por um falso) ----
+  const daqui = s => Math.floor(Date.now() / 1000) + s;
+  const CARTOES = {
+    bom: { aud: "id-do-google-de-teste", iss: "https://accounts.google.com", email: "Outra@Teste.com", email_verified: "true", exp: String(daqui(600)), name: "Maria" },
+    outroApp: { aud: "id-de-outro-site", iss: "accounts.google.com", email: "outra@teste.com", email_verified: true, exp: String(daqui(600)) },
+    estranho: { aud: "id-do-google-de-teste", iss: "accounts.google.com", email: "estranho@teste.com", email_verified: true, exp: String(daqui(600)) },
+    naoConfirmado: { aud: "id-do-google-de-teste", iss: "accounts.google.com", email: "outra@teste.com", email_verified: "false", exp: String(daqui(600)) },
+    vencido: { aud: "id-do-google-de-teste", iss: "accounts.google.com", email: "outra@teste.com", email_verified: true, exp: String(daqui(-60)) }
+  };
+  srv._trocarConferirGoogle(async c => CARTOES[c] || null);
+  srv._zerarTentativas();
+  r = await pedir("GET", "/api/config"); assert.equal(r.corpo.google, "id-do-google-de-teste"); console.log("ok  painel sabe que o Google está ligado");
+  r = await pedir("POST", "/api/entrar-google", { credencial: "falso" }); assert.equal(r.status, 401); console.log("ok  cartão do Google falso não entra");
+  r = await pedir("POST", "/api/entrar-google", { credencial: "outroApp" }); assert.equal(r.status, 401); console.log("ok  cartão feito para outro site não entra");
+  r = await pedir("POST", "/api/entrar-google", { credencial: "naoConfirmado" }); assert.equal(r.status, 401); console.log("ok  e-mail não confirmado no Google não entra");
+  r = await pedir("POST", "/api/entrar-google", { credencial: "vencido" }); assert.equal(r.status, 401); console.log("ok  cartão vencido não entra");
+  r = await pedir("POST", "/api/entrar-google", { credencial: "estranho" }); assert.equal(r.status, 403); console.log("ok  Google de quem não está na lista não entra");
+  r = await pedir("POST", "/api/entrar-google", { credencial: "bom" }); assert.equal(r.status, 200); assert.equal(r.corpo.email, "outra@teste.com");
+  r = await pedir("GET", "/api/eu", null, r.corpo.cracha); assert.equal(r.status, 200); assert.equal(r.corpo.nome, "Maria"); console.log("ok  entra com o Google e o painel abre");
+  r = await pedir("POST", "/api/entrar", { email: "outra@teste.com", senha: "qualquer" }); assert.equal(r.status, 401); console.log("ok  quem entrou pelo Google não ganha senha sozinho");
+
+  srv._zerarTentativas();
   for (let i = 0; i < 12; i++) r = await pedir("POST", "/api/entrar", { email: "dono@teste.com", senha: "x" });
   assert.equal(r.status, 429); console.log("ok  bloqueia depois de muitas tentativas");
 

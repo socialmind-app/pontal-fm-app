@@ -20,6 +20,8 @@ const banco = require("./banco");
 const PORTA = process.env.PORT || 3000;
 const ADMINS = String(process.env.ADMIN_EMAILS || "").split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
 const CODIGO = String(process.env.CODIGO_ACESSO || "").trim();
+// "ID do cliente" do Google (não é segredo): liga o botão "Entrar com o Google" no painel
+const GOOGLE_ID = String(process.env.GOOGLE_CLIENT_ID || "").trim();
 const DIAS_SESSAO = 60;
 
 // documentos que o painel guarda (só quem entrou com senha lê e grava)
@@ -218,6 +220,37 @@ app.post("/api/primeiro-acesso", rota(async (req) => {
   return { cracha: criarCracha(email), nome, email };
 }));
 
+// ---------------------------------------------------------------------
+//  Entrar com o Google: o painel manda o "cartão" que o Google deu;
+//  aqui o próprio Google confirma quem é. Só entra quem está em ADMIN_EMAILS.
+// ---------------------------------------------------------------------
+let conferirGoogle = async (credencial) => {
+  const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credencial));
+  return r.ok ? r.json() : null;
+};
+app.get("/api/config", rota(async () => ({ google: GOOGLE_ID || null })));
+app.post("/api/entrar-google", rota(async (req) => {
+  conferirTentativas(req);
+  if (!GOOGLE_ID) throw new Erro(403, "O login com o Google ainda não foi ligado no servidor.");
+  const cred = String((req.body && req.body.credencial) || "");
+  if (!cred || cred.length > 5000) throw new Erro(400, "Faltou o login do Google.");
+  let d = null;
+  try { d = await conferirGoogle(cred); } catch (e) { d = null; }
+  const valido = d && d.aud === GOOGLE_ID &&
+    (d.iss === "accounts.google.com" || d.iss === "https://accounts.google.com") &&
+    (d.email_verified === true || d.email_verified === "true") &&
+    Number(d.exp) * 1000 > Date.now();
+  if (!valido) throw new Erro(401, "Não deu para confirmar o login do Google. Tente de novo.");
+  const email = String(d.email || "").trim().toLowerCase();
+  if (!ADMINS.includes(email)) throw new Erro(403, "Esse e-mail do Google não tem permissão para entrar no painel.");
+  const nome = String(d.name || "").trim().slice(0, 60);
+  await banco.query(
+    `INSERT INTO usuarios (email, nome, ultimo_acesso) VALUES ($1, $2, now())
+     ON CONFLICT (email) DO UPDATE SET nome = COALESCE(NULLIF(usuarios.nome, ''), EXCLUDED.nome), ultimo_acesso = now()`,
+    [email, nome]);
+  return { cracha: criarCracha(email), nome, email };
+}));
+
 app.get("/api/eu", rota(async (req) => { const u = await exigirLogin(req); return { email: u.email, nome: u.nome || "" }; }));
 
 // ---------------------------------------------------------------------
@@ -229,4 +262,4 @@ async function iniciar() {
   app.listen(PORTA, () => console.log("Servidor da Pontal FM na porta " + PORTA + (banco.local ? " (banco local de teste)" : "")));
 }
 if (require.main === module) iniciar().catch(e => { console.error(e); process.exit(1); });
-module.exports = { app, iniciar };
+module.exports = { app, iniciar, _trocarConferirGoogle: f => { conferirGoogle = f; }, _zerarTentativas: () => tentativas.clear() };

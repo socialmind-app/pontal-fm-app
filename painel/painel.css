@@ -304,3 +304,8 @@ body.nuvem-fechado > :not(.nuvem-tela):not(svg) { display: none !important; }
 .nuvem-sair { background: rgba(255,255,255,.08); border: 0; color: var(--text); font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
 @media (max-width: 700px) { .nuvem-selo { left: 10px; right: 10px; bottom: 10px; justify-content: space-between; } }
 body:has(.nuvem-selo) .toast { bottom: 70px; }
+
+/* entrar com o Google */
+.nuvem-google { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 4px 0 6px; }
+.nuvem-google-btn { min-height: 44px; display: flex; justify-content: center; }
+.nuvem-ou { margin: 0; font-size: 13px; opacity: .7; }

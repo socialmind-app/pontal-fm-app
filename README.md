@@ -39,5 +39,6 @@ Com o servidor ligado, o painel pede e-mail e senha e **tudo o que for mudado va
 - **Render:** criado pelo arquivo `render.yaml` (New → Blueprint → este repositório). Plano grátis; deixe um "despertador" chamando `https://<servidor>/api/saude` a cada 5 minutos para ele não dormir.
 - **Neon:** banco Postgres grátis. O endereço (connection string) vai na variável `DATABASE_URL` do Render.
 - **Variáveis no Render:** `DATABASE_URL`, `ADMIN_EMAILS` (quem pode entrar, separados por vírgula) e `CODIGO_ACESSO` (o Render cria sozinho; serve para criar a senha no primeiro acesso ou trocar uma senha esquecida).
+- **Entrar com o Google (opcional):** crie um "ID do cliente OAuth" (tipo Aplicativo da Web) no Google Cloud, com a origem `https://pontalfmlinhares.com.br`, e coloque o ID em `GOOGLE_CLIENT_ID` no Render. O botão aparece sozinho no painel. Só entra quem está em `ADMIN_EMAILS`; o e-mail e a senha continuam funcionando.
 - **Ligar no site:** coloque o endereço do servidor em `config.js` → `api`.
 - **Como funciona:** o site e o app abrem na hora com a última versão guardada no aparelho e depois buscam a versão nova no servidor. As fotos escolhidas no painel ficam no banco e são servidas em `/img/...`. O servidor guarda as últimas 60 versões de cada coisa, para desfazer um erro.
