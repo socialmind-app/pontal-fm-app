@@ -39,7 +39,34 @@ window.RADIO_CONFIG = {
   // Para um dia ter grade diferente, crie a chave do dia
   // (domingo, segunda, terca, quarta, quinta, sexta, sabado) com a lista dele.
   programacao: {
+    // segunda a sexta
     todos: [
+      { inicio: "00:00", fim: "02:00", programa: "Pontal Flash Back" },
+      { inicio: "02:00", fim: "04:00", programa: "Pontal Madrugada Rock" },
+      { inicio: "04:00", fim: "06:00", programa: "Pontal Sertanejo" },
+      { inicio: "06:00", fim: "08:00", programa: "Pontal Gospel Manhã" },
+      { inicio: "08:00", fim: "11:00", programa: "Manhã Pontal" },
+      { inicio: "11:00", fim: "12:00", programa: "Hora do Amado" },
+      { inicio: "12:00", fim: "13:00", programa: "Pontal Notícias" },
+      { inicio: "13:00", fim: "17:00", programa: "Tarde Pontal" },
+      { inicio: "17:00", fim: "19:00", programa: "Pontal Sampaxé" },
+      { inicio: "19:00", fim: "21:00", programa: "Pontal Raiz Sertaneja" },
+      { inicio: "21:00", fim: "23:00", programa: "Pontal Gospel Noite" },
+      { inicio: "23:00", fim: "24:00", programa: "Pontal Jovem Guarda" }
+    ],
+    sabado: [
+      { inicio: "00:00", fim: "02:00", programa: "Pontal Flash Back" },
+      { inicio: "02:00", fim: "04:00", programa: "Pontal Madrugada Rock" },
+      { inicio: "04:00", fim: "06:00", programa: "Sabadão Sertanejo" },
+      { inicio: "06:00", fim: "08:00", programa: "Pontal Gospel Manhã" },
+      { inicio: "08:00", fim: "12:00", programa: "Sabadão Pontal" },
+      { inicio: "13:00", fim: "16:00", programa: "Pontal Musical" },
+      { inicio: "16:00", fim: "19:00", programa: "Pontal Chicleteiro" },
+      { inicio: "19:00", fim: "21:00", programa: "Serestão da Pontal" },
+      { inicio: "21:00", fim: "23:00", programa: "Pontal Gospel Noite" },
+      { inicio: "23:00", fim: "24:00", programa: "Bregão da Pontal" }
+    ],
+    domingo: [
       { inicio: "00:00", fim: "02:00", programa: "Pontal Flash Back" },
       { inicio: "02:00", fim: "04:00", programa: "Pontal Madrugada Rock" },
       { inicio: "04:00", fim: "06:00", programa: "Domingão Sertanejo" },

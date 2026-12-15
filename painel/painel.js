@@ -269,7 +269,12 @@
   //  quantos ouvintes há a cada ~30 min, 24h por dia) + as leituras feitas
   //  enquanto este painel está aberto.
   // ===================================================================
-  var programas = (C.programacao.todos || []).map(function (p) { return p.programa; });
+  var DIAS_GRADE = ["segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo"];
+  function gradeDo(dow) { return C.programacao[DIAS_GRADE[dow]] || C.programacao.todos || []; }
+  var programas = [];
+  Object.keys(C.programacao).forEach(function (k) {
+    (C.programacao[k] || []).forEach(function (p) { if (programas.indexOf(p.programa) < 0) programas.push(p.programa); });
+  });
   var dias = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
   var horas = []; for (var hh = 0; hh < 24; hh++) horas.push(hh + "h");
   var historico = [];
@@ -282,7 +287,7 @@
   }
   function programaDe(pt) {
     var hm = String(pt.h).padStart(2, "0") + ":" + String(pt.min).padStart(2, "0");
-    var p = (C.programacao.todos || []).filter(function (x) { return hm >= x.inicio && hm < x.fim; })[0];
+    var p = gradeDo(pt.dow).filter(function (x) { return hm >= x.inicio && hm < x.fim; })[0];
     return p ? p.programa : null;
   }
   // média por intervalo de 30 min (as leituras de 10 em 10 s do painel não pesam mais que as do robô)
