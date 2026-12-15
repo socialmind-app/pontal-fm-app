@@ -734,6 +734,7 @@
   var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   // o convite para instalar aparece em "Mais" e também no início (só para quem ainda não instalou)
   function mostrarInstalar(sim) {
+    sim = false; // pedido da rádio: o ouvinte não vê convite para baixar/instalar
     $("installRow").hidden = !sim;
     if ($("installCard")) $("installCard").hidden = !sim;
   }
