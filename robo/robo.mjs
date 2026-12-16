@@ -15,6 +15,10 @@ const FONTES = [
   { nome: "ES Hoje", url: "https://eshoje.com.br/feed/", area: "es" },
   { nome: "Norte Notícia", url: "https://nortenoticia.com.br/feed/", area: "es" },
   { nome: "Agência Brasil", url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml", area: "brasil" },
+  // Linhares direto dos jornais (página só de Linhares de cada um)
+  { nome: "A Gazeta", url: "https://www.agazeta.com.br/tema/linhares/rss", area: "regiao" },
+  { nome: "Tribuna Online", url: "https://tribunaonline.com.br/tag/linhares/feed", area: "regiao" },
+  { nome: "Folha Vitória", url: "https://www.folhavitoria.com.br/local/linhares/feed/", area: "regiao" },
   // Linhares: o Bing Notícias junta G1, A Gazeta, Tribuna, Folha Vitória, prefeitura e sites da cidade
   // (manda a foto e o link direto do site de cada notícia)
   { nome: "Bing Notícias", url: "https://www.bing.com/news/search?q=Linhares+ES&format=rss&setlang=pt-BR&cc=BR", area: "regiao", busca: true },
@@ -134,10 +138,27 @@ async function noticias() {
     }
   }
   const vistos = new Set();
+  // a mesma notícia em jornais diferentes (títulos parecidos, mesma semana): fica só a primeira
+  const VAZIAS = new Set("de da do das dos em no na nos nas para por com que um uma e o a os as ao se sua seu apos após é foi sao são es".split(" "));
+  const palavras = (t) => new Set(String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter((p) => p.length > 2 && !VAZIAS.has(p)));
+  const guardadas = [];
+  const parecida = (n) => {
+    const p = palavras(n.titulo);
+    return guardadas.some((g) => {
+      if (Math.abs(new Date(g.data) - new Date(n.data)) > 3 * 86400000) return false;
+      let iguais = 0; p.forEach((x) => { if (g.p.has(x)) iguais++; });
+      return iguais / Math.min(p.size, g.p.size || 1) >= 0.5 && iguais >= 4;
+    });
+  };
   const unicas = todas.sort((a, b) => b.data.localeCompare(a.data))
-    .filter((n) => { const k = chave(n.titulo); if (vistos.has(k)) return false; vistos.add(k); return true; });
-  // Linhares tem lugar garantido (até 30); o resto completa até o total
-  const daCidade = unicas.filter((n) => n.area === "regiao").slice(0, 30);
+    .filter((n) => {
+      const k = chave(n.titulo); if (vistos.has(k)) return false; vistos.add(k);
+      if (parecida(n)) return false;
+      guardadas.push({ data: n.data, p: palavras(n.titulo) });
+      return true;
+    });
+  // Linhares tem lugar garantido (até 40); o resto completa até o total
+  const daCidade = unicas.filter((n) => n.area === "regiao").slice(0, 40);
   const outras = unicas.filter((n) => n.area !== "regiao").slice(0, MAX_TOTAL);
   const lista = daCidade.concat(outras).sort((a, b) => b.data.localeCompare(a.data));
   // sem foto: busca a foto principal na página da notícia, até 20
