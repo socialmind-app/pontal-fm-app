@@ -27,29 +27,37 @@
     $("mtPlayer").classList.toggle("on", tocando);
     som.textContent = tocando ? (musica ? "Tocando: " + musica : "Tocando agora") : "Toque para ouvir a rádio";
   }
+  var pedindo = false;
   function tocar() {
     if (tocando) return Promise.resolve();
-    au.src = STREAM + "?t=" + Date.now();
-    return au.play().then(function () { tocando = true; mostrar(); });
+    pedindo = true; som.textContent = "Conectando…";
+    au.src = STREAM;
+    var p = au.play();
+    if (!p || !p.then) p = Promise.resolve();
+    return p.then(function () { tocando = true; pedindo = false; mostrar(); },
+      function (er) { pedindo = false; mostrar(); throw er; });
   }
   function parar() { au.pause(); au.removeAttribute("src"); au.load(); tocando = false; mostrar(); }
+  au.addEventListener("playing", function () { tocando = true; mostrar(); });
+  au.addEventListener("error", function () { if (au.getAttribute("src")) { tocando = false; som.textContent = "Não conectou. Toque para tentar de novo"; } });
   $("mtPlay").onclick = function (e) { e.stopPropagation(); if (tocando) parar(); else tocar().catch(function () {}); };
-  var primeiro = function () {
-    document.removeEventListener("pointerdown", primeiro, true);
-    document.removeEventListener("keydown", primeiro, true);
-    tocar().catch(function () {});
-  };
-  tocar().catch(function () {
-    document.addEventListener("pointerdown", primeiro, true);
-    document.addEventListener("keydown", primeiro, true);
-  });
+  // celular só libera o som num toque completo (quando o dedo sai da tela): tenta a cada toque até conseguir
+  var EVENTOS = ["touchend", "click", "keydown"];
+  function primeiro(e) {
+    if (tocando || pedindo) return;
+    if (e && e.target && e.target.closest && e.target.closest("#mtPlay")) return;   // o botão cuida dele mesmo
+    tocar().then(soltar, function () {});
+  }
+  function soltar() { EVENTOS.forEach(function (ev) { document.removeEventListener(ev, primeiro, true); }); }
+  EVENTOS.forEach(function (ev) { document.addEventListener(ev, primeiro, true); });
+  tocar().then(soltar, function () {});
 
   // nome da música tocando (vinhetas, spots e chamadas não aparecem)
   function limpar(t) {
     t = String(t || "").replace(/(\.(mp3|mpeg|mpga|m4a|wav))+$/i, "").replace(/_/g, " ")
       .replace(/^\d{1,3}[\s.\-]+/, "").replace(/\s*\(\d{1,2}\)$/, "").trim();
     if (t.indexOf(" ") < 0) t = t.replace(/-+/g, " ").trim();   // "TOCA-O-SEU-CORACAO" vira "TOCA O SEU CORACAO"
-    if (!t || /^(jingle|vinheta|comercial|propaganda|spot|chamada|id |prefixo|hora certa|apresenta|radiosnet|tema de)/i.test(t) || /pontal\s*fm/i.test(t)) return "";
+    if (!t || /^(jingle|vinheta|comercial|propaganda|spot|chamada|id |prefixo|hora certa|apresenta|radiosnet|tema de)/i.test(t) || /pontal\s*fm|vinheta|chamada|comercial|\bspot\b|propaganda/i.test(t)) return "";
     if (/[a-zà-ú]/.test(t)) return t;
     return t.toLowerCase().replace(/(^|[\s\-(])([a-zà-ú0-9])/g, function (m, a, c) { return a + c.toUpperCase(); });
   }

@@ -166,7 +166,7 @@ ${texto}
 </div>
 <audio id="mtAudio" preload="none"></audio>
 
-<script src="../materia.js?v=2" data-id="${esc(n.id)}" data-url="${esc(url)}"></script>
+<script src="../materia.js?v=3" data-id="${esc(n.id)}" data-url="${esc(url)}"></script>
 </body>
 </html>
 `;
