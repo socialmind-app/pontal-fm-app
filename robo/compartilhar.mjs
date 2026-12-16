@@ -84,11 +84,20 @@ function pagina(n, foto, outras, anuncios, desloca) {
   // 3 espaços de anúncio; cada matéria começa por um anunciante diferente, para revezar
   const pub = (k) => publicidade(anuncios.length ? anuncios[(desloca + k) % anuncios.length] : null);
   const ps = separar(n.texto), meio = Math.max(1, Math.ceil(ps.length / 2));
-  const texto = ps.slice(0, meio).map(P).join("\n") + "\n" + pub(1) + "\n" + ps.slice(meio).map(P).join("\n");
+  // "Leia também": outra reportagem pequena em destaque no meio do texto
+  const mini = (o) => `<img src="${esc(o.foto)}" alt="" loading="lazy"${o.foto === LOGO ? ' class="mt-logo"' : ""}>`;
+  const destaque = outras[0] ? `<a class="mt-leia" href="${esc(outras[0].id)}.html">${mini(outras[0])}
+      <span><small>Leia também</small><b>${esc(outras[0].titulo)}</b></span></a>` : "";
+  const corte = Math.min(2, Math.max(1, meio - 1));
+  const texto = [
+    ps.slice(0, corte).map(P).join("\n"), destaque,
+    ps.slice(corte, meio).map(P).join("\n"), pub(1),
+    ps.slice(meio).map(P).join("\n"),
+  ].filter(Boolean).join("\n");
   const fonte = n.fonte
     ? `<p class="mt-fonte">Fonte: ${/^https?:\/\//.test(n.fonteLink || "") ? `<a href="${esc(n.fonteLink)}" target="_blank" rel="noopener">${esc(n.fonte)}</a>` : esc(n.fonte)}</p>` : "";
   const mais = outras.length ? `<section class="mt-mais"><h2>Mais notícias da Pontal</h2>${outras.map((o) =>
-    `<a href="${esc(o.id)}.html">${esc(o.titulo)}<small>${esc([o.categoria, o.data].filter(Boolean).join(" · "))}</small></a>`).join("")}</section>` : "";
+    `<a href="${esc(o.id)}.html">${mini(o)}<span>${esc(o.titulo)}<small>${esc([o.categoria, o.data].filter(Boolean).join(" · "))}</small></span></a>`).join("")}</section>` : "";
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -107,7 +116,7 @@ function pagina(n, foto, outras, anuncios, desloca) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${url}">
 <link rel="icon" type="image/png" href="../assets/icon-192.png">
-<link rel="stylesheet" href="../materia.css?v=3">
+<link rel="stylesheet" href="../materia.css?v=4">
 </head>
 <body>
 <header class="mt-topo">
@@ -178,10 +187,13 @@ await mkdir("n", { recursive: true });
 const todas = (K.noticias || []).filter((n) => idOk(n.id) && n.titulo);
 // anunciantes: os banners ativos do painel (com arte), os mesmos do carrossel do app
 const anuncios = (K.banners || []).filter((b) => b && b.ativo !== false && b.arte && b.anunciante !== "Anuncie aqui");
+// primeiro guarda a foto de todas, para cada matéria poder mostrar as outras com foto
+const fotos = {};
+for (const n of todas) fotos[n.id] = await guardarFoto(n);
 const lista = [];
 for (const n of todas) {
-  const foto = await guardarFoto(n);
-  const outras = todas.filter((o) => o.id !== n.id).slice(0, 4);
+  const foto = fotos[n.id];
+  const outras = todas.filter((o) => o.id !== n.id).slice(0, 4).map((o) => ({ ...o, foto: fotos[o.id] }));
   await writeFile(`n/${n.id}.html`, pagina(n, foto, outras, anuncios, lista.length));
   lista.push({ id: n.id, titulo: n.titulo, resumo: n.resumo || "", categoria: n.categoria || "", data: n.data || "", foto: foto === LOGO ? "" : foto });
 }
