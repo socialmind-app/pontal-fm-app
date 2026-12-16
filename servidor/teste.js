@@ -182,6 +182,23 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await pedir("GET", "/api/recados/todos", null, cracha); assert.equal(r.corpo.recados.length, 5); assert.equal(r.corpo.recados.find(x => String(x.id) === String(rid)).oculto, true);
   console.log("ok  painel tira recado do mural sem apagar");
 
+  // ---------- comentários nas notícias ----------
+  r = await pedir("POST", "/api/comentarios", { id: "semcadastro1", noticia: "n1", texto: "Que notícia boa" }); assert.equal(r.status, 403);
+  r = await pedir("POST", "/api/comentarios", { id: "abc12345xyz", noticia: "n1", texto: "vai se foder" }); assert.equal(r.status, 400);
+  r = await pedir("POST", "/api/comentarios", { id: "abc12345xyz", noticia: "n1", texto: "Muito bom ver a cidade crescendo" }); assert.equal(r.status, 200); assert.equal(r.corpo.comentario.anonimo, false);
+  r = await pedir("POST", "/api/comentarios", { id: "abc12345xyz", noticia: "n1", texto: "Tomara que a obra acabe logo", anonimo: true }); assert.equal(r.status, 200); const cid = r.corpo.comentario.id;
+  assert.equal(r.corpo.comentario.nome, "Anônimo"); assert.equal(r.corpo.comentario.foto, null);
+  r = await pedir("GET", "/api/comentarios?noticia=n1"); assert.equal(r.corpo.comentarios.length, 2);
+  const anon = r.corpo.comentarios.find(x => x.anonimo); assert.equal(anon.nome, "Anônimo"); assert.equal(anon.bairro, null); assert.equal(anon.foto, null);
+  assert.ok(!JSON.stringify(r.corpo).includes("abc12345xyz"));
+  r = await pedir("GET", "/api/comentarios?noticia=n2"); assert.equal(r.corpo.comentarios.length, 0);
+  console.log("ok  comentário anônimo não mostra nome, foto nem bairro");
+  r = await pedir("GET", "/api/comentarios/todos"); assert.equal(r.status, 401);
+  r = await pedir("GET", "/api/comentarios/todos", null, cracha); const real = r.corpo.comentarios.find(x => String(x.id) === String(cid));
+  assert.equal(real.anonimo, true); assert.notEqual(real.nome, "Anônimo"); console.log("ok  no painel a rádio vê quem fez o comentário anônimo");
+  r = await pedir("POST", "/api/comentarios/" + cid + "/ocultar", { oculto: true }, cracha); assert.equal(r.status, 200);
+  r = await pedir("GET", "/api/comentarios?noticia=n1"); assert.equal(r.corpo.comentarios.length, 1); console.log("ok  painel tira comentário do ar sem apagar");
+
   // ---------- escrever com IA ----------
   const R = srv.redacao;
   r = await pedir("GET", "/api/redacao", null, cracha); assert.equal(r.corpo.ligada, false); console.log("ok  sem chave a IA aparece desligada");

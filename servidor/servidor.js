@@ -432,6 +432,56 @@ app.post("/api/recados/:id/ocultar", rota(async (req) => {
 }));
 
 // ---------------------------------------------------------------------
+//  Comentários nas notícias: quem tem cadastro comenta; pode ser anônimo
+//  (para os outros aparece "Anônimo", mas a rádio vê no painel quem foi)
+// ---------------------------------------------------------------------
+const ID_NOTICIA = /^[a-z0-9_-]{1,60}$/i;
+const publico = (c) => c.anonimo
+  ? { id: c.id, nome: "Anônimo", bairro: null, foto: null, texto: c.texto, criado: c.criado, anonimo: true }
+  : { id: c.id, nome: c.nome, bairro: c.bairro, foto: c.foto, texto: c.texto, criado: c.criado, anonimo: false };
+app.get("/api/comentarios", rota(async (req, res) => {
+  res.setHeader("Cache-Control", "no-cache");
+  const noticia = String(req.query.noticia || "");
+  if (!ID_NOTICIA.test(noticia)) throw new Erro(400, "Notícia inválida.");
+  const r = await banco.query(
+    "SELECT id, nome, bairro, foto, anonimo, texto, criado FROM comentarios WHERE noticia = $1 AND NOT oculto ORDER BY criado DESC LIMIT 100", [noticia]);
+  return { comentarios: r.rows.map(publico) };
+}));
+app.post("/api/comentarios", rota(async (req) => {
+  limitePush(req);
+  const b = req.body || {};
+  const id = String(b.id || ""), noticia = String(b.noticia || "");
+  if (!/^[a-z0-9]{8,40}$/i.test(id)) throw new Erro(400, "Faça seu cadastro para comentar.");
+  if (!ID_NOTICIA.test(noticia)) throw new Erro(400, "Notícia inválida.");
+  const o = (await banco.query("SELECT nome, bairro, foto FROM ouvintes WHERE id = $1", [id])).rows[0];
+  if (!o || !o.foto) throw new Erro(403, "Faça seu cadastro com foto para comentar.");
+  const t = texto(b.texto, 500).replace(/\s+/g, " ");
+  if (t.length < 3) throw new Erro(400, "Escreva o seu comentário.");
+  if (TEM_LINK.test(t)) throw new Erro(400, "O comentário não pode ter link nem @.");
+  if (PALAVRAS_PROIBIDAS.test(t)) throw new Erro(400, "Esse comentário tem palavras que não podem ser publicadas.");
+  const n = (await banco.query("SELECT count(*)::int AS n FROM comentarios WHERE ouvinte = $1 AND criado > now() - interval '1 day'", [id])).rows[0].n;
+  if (n >= 10) throw new Erro(429, "Você já fez 10 comentários hoje. Volte amanhã!");
+  const r = (await banco.query(
+    "INSERT INTO comentarios (noticia, ouvinte, nome, bairro, foto, anonimo, texto) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, nome, bairro, foto, anonimo, texto, criado",
+    [noticia, id, o.nome, o.bairro, o.foto, !!b.anonimo, t])).rows[0];
+  return { ok: true, comentario: publico(r) };
+}));
+app.get("/api/comentarios/todos", rota(async (req) => {
+  await exigirLogin(req);
+  const r = await banco.query(
+    `SELECT c.id, c.noticia, c.nome, c.bairro, c.foto, c.anonimo, c.texto, c.criado, c.oculto, o.whatsapp
+     FROM comentarios c LEFT JOIN ouvintes o ON o.id = c.ouvinte ORDER BY c.criado DESC LIMIT 300`);
+  return { comentarios: r.rows };
+}));
+app.post("/api/comentarios/:id/ocultar", rota(async (req) => {
+  await exigirLogin(req);
+  const id = String(req.params.id);
+  if (!/^\d{1,15}$/.test(id)) throw new Erro(400, "Comentário inválido.");
+  await banco.query("UPDATE comentarios SET oculto = $2 WHERE id = $1", [id, !!(req.body && req.body.oculto)]);
+  return { ok: true };
+}));
+
+// ---------------------------------------------------------------------
 async function iniciar() {
   await banco.preparar();
   SEGREDO = process.env.SEGREDO_SESSAO || await banco.segredo();

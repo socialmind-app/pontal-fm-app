@@ -1125,7 +1125,91 @@
     });
     actions.appendChild(sh);
     box.appendChild(actions);
+    box.appendChild(comentarios(n.id));
     track("noticia_lida", { id: n.id });
+  }
+
+  // ---------- comentários da matéria (quem tem cadastro comenta; pode ser anônimo) ----------
+  function comentarios(noticia) {
+    var API = (window.PontalOnline && window.PontalOnline.api) || "";
+    var sec = el("section", "comentarios");
+    var tit = el("h2", "com-titulo", "Comentários");
+    sec.appendChild(tit);
+    var form = el("form", "card form com-form");
+    var quem = el("div", "recado-quem"); quem.hidden = true;
+    var ta = el("textarea"); ta.name = "texto"; ta.maxLength = 500; ta.placeholder = "O que você achou desta notícia?";
+    var lab = el("label", "com-anonimo");
+    var cb = el("input"); cb.type = "checkbox"; cb.name = "anonimo";
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(" Comentar como anônimo"));
+    var btn = el("button", "btn btn-primary"); btn.type = "submit";
+    var dica = el("p", "hint");
+    form.appendChild(quem); form.appendChild(ta); form.appendChild(lab); form.appendChild(btn); form.appendChild(dica);
+    sec.appendChild(form);
+    var lista = el("div", "com-lista");
+    sec.appendChild(lista);
+    var itens = [];
+
+    function desenharForm() {
+      var P = window.PontalPerfil, p = perfil(), ok = P && P.completo();
+      quem.innerHTML = ""; quem.hidden = !ok;
+      if (ok) {
+        if (cb.checked) quem.appendChild(el("span", null, "Vai aparecer como: Anônimo"));
+        else {
+          var im = el("img", "note-avatar"); im.src = p.foto; im.alt = ""; quem.appendChild(im);
+          quem.appendChild(el("span", null, p.nome + (p.bairro ? " · " + p.bairro : "")));
+        }
+      }
+      btn.textContent = ok ? "Comentar" : "Fazer cadastro para comentar";
+      dica.textContent = cb.checked
+        ? "Seu nome, foto e bairro não aparecem para ninguém. Só a rádio sabe quem comentou."
+        : "Seja respeitoso. A rádio pode tirar comentários ofensivos.";
+    }
+    function desenharLista() {
+      lista.innerHTML = "";
+      tit.textContent = itens.length ? "Comentários (" + itens.length + ")" : "Comentários";
+      if (!itens.length) { lista.appendChild(el("p", "hint", "Ninguém comentou ainda. Seja o primeiro!")); return; }
+      itens.forEach(function (c) { lista.appendChild(noteCard(c)); });
+    }
+    function buscar() {
+      if (!API || !window.fetch) return;
+      fetch(API + "/api/comentarios?noticia=" + encodeURIComponent(noticia), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j && Array.isArray(j.comentarios)) { itens = j.comentarios; desenharLista(); } })
+        .catch(function () { /* sem internet */ });
+    }
+    cb.addEventListener("change", desenharForm);
+    var enviando = false;
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var P = window.PontalPerfil;
+      if (!P || !P.completo()) {
+        if (P) P.abrir(function () { desenharForm(); toast("Prontinho! Agora é só escrever o comentário."); ta.focus(); });
+        return;
+      }
+      var txt = ta.value.trim();
+      if (txt.length < 3) { toast("Escreva o seu comentário."); ta.focus(); return; }
+      if (enviando || !API) return;
+      enviando = true; btn.disabled = true; btn.textContent = "Enviando…";
+      function postar() {
+        return fetch(API + "/api/comentarios", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: P.idVisitante(), noticia: noticia, texto: txt, anonimo: cb.checked }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); });
+      }
+      postar().then(function (res) {
+        if (res.status === 403) return P.enviado().then(postar);   // o servidor ainda não tinha o cadastro
+        return res;
+      }).then(function (res) {
+        if (res.status !== 200) throw new Error((res.j && res.j.erro) || "Não deu para comentar agora.");
+        itens.unshift(res.j.comentario); desenharLista();
+        ta.value = "";
+        track("comentario_publicado", { id: noticia });
+        toast("Comentário publicado!");
+      }).catch(function (er) {
+        toast(er && er.message && er.message !== "Failed to fetch" ? er.message : "Sem internet agora. Tente de novo.");
+      }).then(function () { enviando = false; btn.disabled = false; desenharForm(); });
+    };
+    desenharForm(); desenharLista(); buscar();
+    return sec;
   }
 
   function emptyBox(ic, msg, linkText, href) {

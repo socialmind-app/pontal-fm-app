@@ -1806,6 +1806,48 @@
     carregar();
   }
 
+  // ---------- COMENTÁRIOS NAS NOTÍCIAS ----------
+  function comentariosDasNoticias(g) {
+    var API = String(C.api || "").replace(/\/+$/, ""), cr = "";
+    try { cr = localStorage.getItem("pontal-painel-cracha") || ""; } catch (e) { /* ignora */ }
+    var c = card({ title: "Comentários nas notícias", desc: "Aparecem na matéria na hora. Quem comenta como anônimo aparece como “Anônimo” para os outros, mas aqui você vê quem foi.", span: 12 });
+    g.appendChild(c.el);
+    if (!API || !cr) { semDados(c.body, "Entre no painel para ver os comentários."); return; }
+    function tituloDa(id) {
+      var n = ((typeof K !== "undefined" && K && K.noticias) || []).filter(function (x) { return x.id === id; })[0];
+      return n ? n.titulo : "Notícia removida";
+    }
+    function carregar() {
+      fetch(API + "/api/comentarios/todos", { headers: { Authorization: "Bearer " + cr }, cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (d) {
+          var L = d.comentarios || [];
+          c.body.innerHTML = "";
+          if (!L.length) { semDados(c.body, "Nenhum comentário ainda."); return; }
+          var list = h("div", { class: "items" });
+          L.forEach(function (r) {
+            var bt = h("button", { class: "btn btn-sm", type: "button", onclick: function () {
+              bt.disabled = true;
+              fetch(API + "/api/comentarios/" + r.id + "/ocultar", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cr }, body: JSON.stringify({ oculto: !r.oculto }) })
+                .then(function (x) { if (!x.ok) throw 0; toast(r.oculto ? "Comentário de volta na notícia." : "Comentário tirado do ar."); carregar(); })
+                .catch(function () { bt.disabled = false; toast("Não deu agora. Tente de novo."); });
+            } }, [r.oculto ? "Voltar ao ar" : "Tirar do ar"]);
+            var foto = h("img", { src: r.foto || "", alt: "", class: "avatar-redondo" });
+            var quem = r.nome + (r.bairro ? " · " + r.bairro : "") + (r.anonimo ? " · comentou como anônimo" : "") + (r.whatsapp ? " · " + r.whatsapp : "") + (r.oculto ? " · fora do ar" : "");
+            list.appendChild(h("div", { class: "item" + (r.oculto ? " apagado" : "") }, [foto,
+              h("div", { class: "it-main" }, [
+                h("strong", { text: quem }),
+                h("small", { class: "texto-inteiro", text: "“" + r.texto + "” · em: " + tituloDa(r.noticia) + " · " + new Date(r.criado).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) })
+              ]), bt]));
+          });
+          c.body.appendChild(list);
+        })
+        .catch(function () { c.body.innerHTML = ""; semDados(c.body, "Não deu para carregar agora. Tente de novo em instantes."); });
+    }
+    c.body.appendChild(h("p", { class: "sub", text: "Carregando…" }));
+    carregar();
+  }
+
   // ---------- OUVINTES CADASTRADOS (card do app) ----------
   function ouvintesCadastrados(g) {
     var API = String(C.api || "").replace(/\/+$/, ""), cr = "";
@@ -1914,7 +1956,7 @@
         var ajudaSalva = NUVEM ? " Tudo o que você muda vai sozinho para o site." : "";
         return abas(g, "conteudo", [
           { id: "programacao", nome: "Programação", ajuda: "Os horários dos programas em cada dia." + ajudaSalva, desenhar: function (gg) { pegar("programacao", gg); } },
-          { id: "noticias", nome: "Notícias", ajuda: "Notícias da Pontal aparecem antes das notícias automáticas." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Escrever notícia a partir dos jornais", "Notícias da Pontal"]); } },
+          { id: "noticias", nome: "Notícias", ajuda: "Notícias da Pontal aparecem antes das notícias automáticas." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Escrever notícia a partir dos jornais", "Notícias da Pontal"]); comentariosDasNoticias(gg); } },
           { id: "banners", nome: "Banners", ajuda: "Artes dos patrocinadores que passam no alto do app." + ajudaSalva, desenhar: function (gg) { pegar("publicidade", gg, ["Banners do app"]); } },
           { id: "ofertas", nome: "Ofertas", ajuda: "Descontos e cupons das lojas parceiras para os ouvintes." + ajudaSalva, desenhar: function (gg) { pegar("publicidade", gg, ["Ofertas exclusivas"]); } },
           { id: "eventos", nome: "Eventos", ajuda: "Shows, festas e ações da rádio." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Eventos"]); } },

@@ -891,3 +891,11 @@ body::before {
 .art-fonte a{color:inherit;text-decoration:underline}
 .plan .plan-preco { font-size: 20px; font-weight: 800; color: var(--orange); margin: -2px 0 2px; }
 .plan .plan-como { font-size: 12.5px; font-weight: 800; color: var(--text); margin: 4px 0 -4px; text-transform: uppercase; letter-spacing: .04em; }
+
+/* comentários da matéria */
+.comentarios{margin-top:32px;padding-top:20px;border-top:1px solid var(--line)}
+.comentarios .com-titulo{font-size:20px;margin:0 0 12px}
+.comentarios .com-form textarea{min-height:90px}
+.comentarios .com-anonimo{display:flex;align-items:center;gap:8px;font-size:14px;margin:10px 0;cursor:pointer}
+.comentarios .com-anonimo input{width:20px;height:20px;accent-color:var(--orange);margin:0}
+.comentarios .com-lista{margin-top:16px;display:grid;gap:10px}
