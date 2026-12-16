@@ -1,0 +1,27 @@
+/* Página da matéria da Pontal no site (n/<id>.html) — usa as cores do landing.css */
+body.materia { background: var(--bg); }
+.materia .top { position: sticky; top: 0; z-index: 10; background: rgba(7, 11, 24, .92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.materia .top-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.mt-ouvir { padding: 9px 16px; border-radius: 999px; background: linear-gradient(135deg, var(--orange), var(--orange-2)); color: #fff; font-weight: 700; text-decoration: none; font-size: 14px; white-space: nowrap; }
+.mt { max-width: 760px; padding-top: 18px; padding-bottom: 40px; }
+.mt-voltar { color: var(--text-2); text-decoration: none; font-size: 14px; }
+.mt-foto { width: 100%; border-radius: 18px; margin: 14px 0 6px; aspect-ratio: 16 / 9; object-fit: cover; background: var(--surface); }
+.mt-meta { color: var(--yellow); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 6px; }
+.mt h1 { font-size: clamp(26px, 5vw, 38px); line-height: 1.15; margin: 0 0 12px; }
+.mt-lead { color: var(--text-2); font-size: 19px; margin: 0 0 22px; }
+.mt-texto p { font-size: 18px; line-height: 1.7; margin: 0 0 18px; }
+.mt-fonte { color: var(--text-3); font-size: 14px; }
+.mt-fonte a { color: inherit; }
+.mt-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 8px; }
+.mt-btn { display: inline-block; padding: 12px 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: #fff; font: inherit; font-weight: 700; font-size: 15px; text-decoration: none; cursor: pointer; }
+.mt-zap { background: #1fa855; border-color: #1fa855; }
+.mt-com { margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--line); }
+.mt-com h2, .mt-mais h2 { font-size: 22px; margin: 0 0 14px; }
+.mt-c { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+.mt-c p { margin: 0 0 6px; }
+.mt-c small, .mt-vazio, .mt-dica { color: var(--text-3); font-size: 13px; }
+.mt-comentar { background: linear-gradient(135deg, var(--orange), var(--orange-2)); border: 0; margin-top: 6px; }
+.mt-mais { margin-top: 34px; }
+.mt-mais a { display: block; padding: 14px 0; border-bottom: 1px solid var(--line); color: #fff; text-decoration: none; font-weight: 700; }
+.mt-mais small { display: block; color: var(--text-3); font-weight: 400; margin-top: 4px; }
+.mt-rodape { color: var(--text-3); font-size: 13px; padding: 20px 0 40px; max-width: 760px; }

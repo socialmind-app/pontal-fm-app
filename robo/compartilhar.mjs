@@ -4,7 +4,7 @@
 //  com título, resumo e foto da reportagem nas "etiquetas de prévia"
 //  (Open Graph). O WhatsApp, o Instagram e o Facebook leem essas
 //  etiquetas e mostram a reportagem no link, e não a capa da rádio.
-//  Quem abre o link é levado na hora para a matéria dentro do app.
+//  O link abre a matéria inteira no site (o app é para quem já instalou).
 //  Roda junto com o robô (a cada 30 minutos e a cada publicação).
 // =====================================================================
 import { writeFile, mkdir } from "node:fs/promises";
@@ -58,37 +58,102 @@ async function guardarFoto(n) {
   return LOGO;
 }
 
-function pagina(n, foto) {
+const paragrafos = (s) => String(s || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+  .map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("\n");
+
+// a matéria inteira, no site (o app é para quem já instalou)
+function pagina(n, foto, outras) {
   const titulo = n.titulo || "Notícia da Pontal FM";
   const resumo = n.resumo || String(n.texto || "").slice(0, 180);
-  const destino = `../ouvinte.html#/noticia/${n.id}`;
+  const noApp = `../ouvinte.html#/noticia/${n.id}`;
+  const url = `${SITE}/n/${n.id}.html`;
+  const zap = "https://wa.me/?text=" + encodeURIComponent(titulo + " " + url);
+  const fonte = n.fonte
+    ? `<p class="mt-fonte">Fonte: ${/^https?:\/\//.test(n.fonteLink || "") ? `<a href="${esc(n.fonteLink)}" target="_blank" rel="noopener">${esc(n.fonte)}</a>` : esc(n.fonte)}</p>` : "";
+  const mais = outras.length ? `<section class="mt-mais"><h2>Mais notícias da Pontal</h2>${outras.map((o) =>
+    `<a href="${esc(o.id)}.html">${esc(o.titulo)}<small>${esc([o.categoria, o.data].filter(Boolean).join(" · "))}</small></a>`).join("")}</section>` : "";
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(titulo)} · Pontal FM Linhares</title>
 <meta name="description" content="${esc(resumo)}">
+<meta name="theme-color" content="#070b18">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Pontal FM Linhares">
 <meta property="og:title" content="${esc(titulo)}">
 <meta property="og:description" content="${esc(resumo)}">
 <meta property="og:image" content="${esc(foto)}">
-<meta property="og:url" content="${SITE}/n/${esc(n.id)}.html">
+<meta property="og:url" content="${url}">
 <meta property="og:locale" content="pt_BR">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="${SITE}/n/${esc(n.id)}.html">
-<style>body{margin:0;font-family:system-ui,sans-serif;background:#0a1026;color:#fff;display:grid;place-items:center;min-height:100vh;padding:20px;box-sizing:border-box}
-main{max-width:520px;text-align:center}img{width:100%;border-radius:14px}a{display:inline-block;margin-top:16px;padding:12px 22px;border-radius:999px;background:#f47a20;color:#fff;font-weight:700;text-decoration:none}</style>
-<script>location.replace(${JSON.stringify(destino)});</script>
+<link rel="canonical" href="${url}">
+<link rel="icon" type="image/png" href="../assets/icon-192.png">
+<link rel="stylesheet" href="../landing.css">
+<link rel="stylesheet" href="../materia.css">
 </head>
-<body>
-<main>
-<img src="${esc(foto)}" alt="">
-<h1>${esc(titulo)}</h1>
-<p>${esc(resumo)}</p>
-<a href="${esc(destino)}">Ler a reportagem no app da Pontal</a>
+<body class="materia">
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="../" aria-label="Pontal FM Linhares, início">
+      <img src="../assets/icon-192.png" alt="" width="40" height="40">
+      <span><b>Pontal FM</b><small>Linhares · ES</small></span>
+    </a>
+    <a class="mt-ouvir" href="../">▶ Ouvir ao vivo</a>
+  </div>
+</header>
+<main class="wrap mt">
+  <a class="mt-voltar" href="../#noticias">‹ Notícias</a>
+  <article>
+    ${foto !== LOGO ? `<img class="mt-foto" src="${esc(foto)}" alt="">` : ""}
+    <p class="mt-meta">${esc([n.categoria, n.data].filter(Boolean).join(" · "))}</p>
+    <h1>${esc(titulo)}</h1>
+    <p class="mt-lead">${esc(resumo)}</p>
+    <div class="mt-texto">
+${paragrafos(n.texto)}
+    </div>
+    ${fonte}
+    <div class="mt-acoes">
+      <a class="mt-btn mt-zap" href="${esc(zap)}" target="_blank" rel="noopener">Mandar no WhatsApp</a>
+      <button class="mt-btn" type="button" id="mtCopiar">Copiar link</button>
+    </div>
+  </article>
+  <section class="mt-com">
+    <h2 id="mtComTit">Comentários</h2>
+    <div id="mtComLista"><p class="mt-vazio">Carregando…</p></div>
+    <a class="mt-btn mt-comentar" href="${esc(noApp)}">Comentar</a>
+    <p class="mt-dica">Para comentar, é só fazer o cadastro rápido da Pontal. Todo comentário passa pela aprovação da rádio.</p>
+  </section>
+  ${mais}
 </main>
+<footer class="mt-rodape wrap">© Pontal FM Linhares · na sua sintonia.</footer>
+<script>
+(function () {
+  var ID = ${JSON.stringify(n.id)}, API = ${JSON.stringify(API)};
+  var b = document.getElementById("mtCopiar");
+  b.onclick = function () {
+    var u = ${JSON.stringify(url)};
+    if (navigator.share) { navigator.share({ title: document.title, url: u }).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { b.textContent = "Link copiado!"; });
+  };
+  function quando(d) { d = new Date(d); return isNaN(d) ? "" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }); }
+  var lista = document.getElementById("mtComLista");
+  fetch(API + "/api/comentarios?noticia=" + encodeURIComponent(ID)).then(function (r) { return r.json(); }).then(function (j) {
+    var cs = (j && j.comentarios) || [];
+    document.getElementById("mtComTit").textContent = cs.length ? "Comentários (" + cs.length + ")" : "Comentários";
+    lista.innerHTML = "";
+    if (!cs.length) { lista.innerHTML = '<p class="mt-vazio">Ninguém comentou ainda. Seja o primeiro!</p>'; return; }
+    cs.forEach(function (c) {
+      var d = document.createElement("div"); d.className = "mt-c";
+      var p = document.createElement("p"); p.textContent = c.texto; d.appendChild(p);
+      var s = document.createElement("small");
+      s.textContent = c.nome + (c.bairro ? " · " + c.bairro : "") + " · " + quando(c.criado);
+      d.appendChild(s); lista.appendChild(d);
+    });
+  }).catch(function () { lista.innerHTML = '<p class="mt-vazio">Os comentários não carregaram agora.</p>'; });
+})();
+</script>
 </body>
 </html>
 `;
@@ -97,11 +162,15 @@ main{max-width:520px;text-align:center}img{width:100%;border-radius:14px}a{displ
 const K = await lerConteudo();
 if (!K) { console.log("compartilhar: servidor não respondeu; páginas não criadas desta vez"); process.exit(0); }
 await mkdir("n", { recursive: true });
-let feitas = 0;
-for (const n of (K.noticias || [])) {
-  if (!idOk(n.id) || !n.titulo) continue;
+const todas = (K.noticias || []).filter((n) => idOk(n.id) && n.titulo);
+const lista = [];
+for (const n of todas) {
   const foto = await guardarFoto(n);
-  await writeFile(`n/${n.id}.html`, pagina(n, foto));
-  feitas++;
+  const outras = todas.filter((o) => o.id !== n.id).slice(0, 4);
+  await writeFile(`n/${n.id}.html`, pagina(n, foto, outras));
+  lista.push({ id: n.id, titulo: n.titulo, resumo: n.resumo || "", categoria: n.categoria || "", data: n.data || "", foto: foto === LOGO ? "" : foto });
 }
+// lista para a página inicial do site mostrar as matérias da Pontal primeiro
+await writeFile("n/lista.json", JSON.stringify({ noticias: lista }));
+const feitas = lista.length;
 console.log(`compartilhar: ${feitas} página(s) de notícia criada(s)`);

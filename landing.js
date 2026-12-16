@@ -359,30 +359,39 @@
     var d = Math.round(h / 24); return d === 1 ? "ontem" : "há " + d + " dias";
   }
   function noticias() {
-    fetch("dados/noticias.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    var pega = function (u) { return fetch(u, { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
+    Promise.all([pega("dados/noticias.json"), pega("n/lista.json")]).then(function (rs) {
+      var j = rs[0] || {};
       var lista = (j && j.noticias) || [];
-      if (!lista.length) return;
+      // matérias escritas pela Pontal: abrem a página completa no site
+      var nossas = ((rs[1] && rs[1].noticias) || []).map(function (n) {
+        return { titulo: n.titulo, imagem: n.foto, link: "n/" + n.id + ".html", nossa: true, quando: [n.categoria, n.data].filter(Boolean).join(" · ") };
+      });
+      if (!lista.length && !nossas.length) return;
       // destaque da página inicial: Linhares primeiro, sem as policiais
       var reg = lista.filter(function (n) { return n.area === "regiao" && !n.policial; });
       var resto = lista.filter(function (n) { return n.area !== "regiao" && !n.policial; });
-      var top = reg.concat(resto).filter(function (n) { return n.imagem; }).slice(0, 3);
-      if (top.length < 3) top = reg.concat(resto).slice(0, 3);
+      var top = nossas.slice(0, 2);
+      var dos = reg.concat(resto).filter(function (n) { return n.imagem; });
+      if (dos.length < 3) dos = reg.concat(resto);
+      top = top.concat(dos).slice(0, 3);
       var box = $("news"); box.innerHTML = "";
       top.forEach(function (n) {
         var a = document.createElement("a");
-        a.className = "nc"; a.href = n.link; a.target = "_blank"; a.rel = "noopener";
+        a.className = "nc"; a.href = n.link;
+        if (!n.nossa) { a.target = "_blank"; a.rel = "noopener"; }
         var im = document.createElement("div"); im.className = "nc-img";
         if (n.imagem) im.style.backgroundImage = "url(\"" + String(n.imagem).replace(/"/g, "%22") + "\")";
         var body = document.createElement("div"); body.className = "nc-body";
         var meta = document.createElement("div"); meta.className = "nc-meta";
-        if (n.area === "regiao") { var tg = document.createElement("span"); tg.className = "nc-tag"; tg.textContent = "Linhares"; meta.appendChild(tg); }
-        meta.appendChild(document.createTextNode(haQuanto(n.data)));
+        if (n.nossa || n.area === "regiao") { var tg = document.createElement("span"); tg.className = "nc-tag"; tg.textContent = n.nossa ? "Pontal" : "Linhares"; meta.appendChild(tg); }
+        meta.appendChild(document.createTextNode(n.nossa ? n.quando : haQuanto(n.data)));
         var h = document.createElement("h3"); h.textContent = n.titulo;
-        var src = document.createElement("span"); src.className = "src"; src.textContent = "Ler no " + n.fonte + " ›";
+        var src = document.createElement("span"); src.className = "src"; src.textContent = n.nossa ? "Ler a reportagem ›" : "Ler no " + n.fonte + " ›";
         body.appendChild(meta); body.appendChild(h); body.appendChild(src);
         a.appendChild(im); a.appendChild(body); box.appendChild(a);
       });
-      $("newsNote").textContent = "Notícias de " + (j.fontes || []).join(", ") + ". Atualizadas automaticamente.";
+      $("newsNote").textContent = (j.fontes || []).length ? "Reportagens da Pontal e notícias de " + j.fontes.join(", ") + ". Atualizadas automaticamente." : "Reportagens da Pontal FM.";
       $("noticias").hidden = false;
     }).catch(function () { /* sem notícias: a seção fica escondida */ });
   }
