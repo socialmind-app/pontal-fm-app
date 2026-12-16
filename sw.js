@@ -1,6 +1,6 @@
 // Guarda a "casca" do app para abrir rápido e funcionar mesmo com internet fraca.
 // O áudio ao vivo e o "tocando agora" nunca passam pelo cache.
-var CACHE = "pontal-fm-v34";
+var CACHE = "pontal-fm-v35";
 var SHELL = [
   "./",
   "index.html",
@@ -55,4 +55,27 @@ self.addEventListener("fetch", function (e) {
       });
     })
   );
+});
+
+// avisos no celular (programa começando, recados do painel)
+self.addEventListener("push", function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { corpo: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || "Pontal FM Linhares", {
+    body: d.corpo || "",
+    icon: "assets/icon-192.png",
+    badge: "assets/icon-192.png",
+    tag: d.tag || "pontal",
+    data: { url: d.url || "./ouvinte.html" }
+  }));
+});
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  var url = new URL((e.notification.data && e.notification.data.url) || "./ouvinte.html", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (lista) {
+    for (var i = 0; i < lista.length; i++) {
+      if (lista[i].url.indexOf("ouvinte") > -1 && "focus" in lista[i]) return lista[i].focus();
+    }
+    return self.clients.openWindow(url);
+  }));
 });

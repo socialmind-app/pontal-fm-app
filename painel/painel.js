@@ -1146,40 +1146,66 @@
     return [];
   }
   PAGES.notificacoes = function (g) {
-    var fCard = card({ title: "Nova notificação", desc: "Aparece no celular de quem ativou as notificações do app", span: 5 });
+    var API = String(C.api || "").replace(/\/+$/, "");
+    var cr = ""; try { cr = localStorage.getItem("pontal-painel-cracha") || ""; } catch (e) { /* ignora */ }
+    function pedirApi(metodo, caminho, corpo) {
+      return fetch(API + caminho, { method: metodo, cache: "no-store", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cr }, body: corpo ? JSON.stringify(corpo) : undefined })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.erro || "Não deu certo agora."); return j; }); });
+    }
+    var total = null;
+
+    var fCard = card({ title: "Mandar um aviso agora", desc: "Chega no celular de todo mundo que ativou os avisos do app", span: 5 });
     var f = h("form", { class: "form" }, [
       field("Título", "titulo", "", "text", "Ex.: Sorteio no ar!"),
-      h("label", null, ["Mensagem", h("textarea", { name: "msg", maxlength: "160", placeholder: "Até 160 caracteres" })]),
-      h("div", { class: "row2" }, [
-        h("label", null, ["Público", h("select", { name: "publico" }, ["Todos", "Cadastrados", "Linhares", "Outras cidades"].map(function (o) { return h("option", { text: o }); }))]),
-        h("label", null, ["Quando", h("input", { name: "quando", type: "datetime-local" })])
-      ]),
-      h("div", { class: "form-actions" }, [h("button", { class: "btn btn-primary", type: "submit" }, [icon("send"), "Enviar / agendar"])])
+      h("label", null, ["Mensagem", h("textarea", { name: "msg", maxlength: "160", placeholder: "Até 160 caracteres. Ex.: Ligue agora e concorra a um vale-compras." })]),
+      h("div", { class: "form-actions" }, [h("button", { class: "btn btn-primary", type: "submit" }, [icon("send"), "Enviar aviso"])])
     ]);
+    f.elements.titulo.maxLength = 60;
     fCard.body.appendChild(f);
-    var lCard = card({ title: "Histórico", span: 7 });
+    fCard.body.appendChild(h("p", { class: "sub hint", text: "Use com carinho: aviso demais faz as pessoas desligarem. Os avisos de programa começando saem sozinhos, para quem tocou no sininho do programa." }));
+
+    var qCard = card({ title: "Quem recebe avisos", desc: "Pessoas que ativaram os avisos e os programas mais pedidos", span: 7 });
+    function drawQuem() {
+      qCard.body.innerHTML = "";
+      if (!API || !cr) return semDados(qCard.body, "Entre no painel para ver quem recebe avisos.");
+      qCard.body.appendChild(h("p", { class: "sub", text: "Carregando…" }));
+      pedirApi("GET", "/api/push/resumo").then(function (d) {
+        total = d.inscritos;
+        qCard.body.innerHTML = "";
+        qCard.body.appendChild(h("div", { class: "kpi-linha" }, [h("strong", { class: "k-big", text: String(d.inscritos) }), h("span", { class: "sub", text: d.inscritos === 1 ? " pessoa recebe os avisos" : " pessoas recebem os avisos" })]));
+        if (!d.programas.length) { qCard.body.appendChild(h("p", { class: "sub", text: "Ninguém pediu aviso de programa ainda. No app, cada programa tem um sininho para isso." })); return; }
+        qCard.body.appendChild(table([{ key: "programa", label: "Programa" }, { key: "n", label: "Pediram aviso", num: true }], d.programas));
+      }).catch(function (e) { qCard.body.innerHTML = ""; semDados(qCard.body, e.message); });
+    }
+
+    var lCard = card({ title: "Avisos enviados", span: 12 });
     function drawList() {
       lCard.body.innerHTML = "";
-      if (!notifs().length) return semDados(lCard.body, "Nenhuma notificação ainda. As que você criar aparecem aqui.");
+      if (!notifs().length) return semDados(lCard.body, "Nenhum aviso enviado ainda. Os que você mandar aparecem aqui.");
       lCard.body.appendChild(table([
-        { key: "titulo", label: "Título" }, { key: "publico", label: "Público" }, { key: "quando", label: "Quando" },
-        { key: "st", label: "Situação" }, { key: "ab", label: "Aberturas", num: true }
+        { key: "titulo", label: "Título" }, { key: "msg", label: "Mensagem" }, { key: "quando", label: "Quando" }, { key: "ab", label: "Chegou para", num: true }
       ], notifs().map(function (n) {
-        return { titulo: n.titulo + (n.demo ? " (exemplo)" : ""), publico: n.publico, quando: n.quando, st: statusBadge(n.status), ab: n.aberturas == null ? "—" : n.aberturas };
+        return { titulo: n.titulo, msg: n.msg || "", quando: n.quando, ab: n.enviados == null ? "—" : n.enviados };
       })));
     }
     f.addEventListener("submit", function (e) {
       e.preventDefault(); var v = formData(f);
       if (!v.titulo || !v.msg) { toast("Preencha título e mensagem."); return; }
-      var when = v.quando ? new Date(v.quando) : new Date();
-      var list = notifs();
-      list.unshift({ titulo: v.titulo, msg: v.msg, publico: v.publico, quando: when.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), status: v.quando && when > new Date() ? "agendada" : "enviada", aberturas: null });
-      localStorage.setItem(NOTIF_KEY, JSON.stringify(list));
-      f.reset(); drawList();
-      toast("Registrada. O envio real para os celulares começa quando o servidor de notificações for ligado.");
+      if (!API || !cr) { toast("Entre no painel primeiro."); return; }
+      var quem = total == null ? "todos que ativaram os avisos" : (total === 1 ? "1 pessoa" : total + " pessoas");
+      if (!confirm("Mandar este aviso agora para " + quem + "?\n\n" + v.titulo + "\n" + v.msg)) return;
+      var bt = f.querySelector("button[type=submit]"); bt.disabled = true;
+      pedirApi("POST", "/api/push/enviar", { titulo: v.titulo, msg: v.msg }).then(function (r) {
+        var list = notifs();
+        list.unshift({ titulo: v.titulo, msg: v.msg, quando: new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), status: "enviada", enviados: r.enviados });
+        localStorage.setItem(NOTIF_KEY, JSON.stringify(list.slice(0, 100)));
+        f.reset(); drawList(); drawQuem();
+        toast(r.enviados ? "Aviso enviado para " + r.enviados + (r.enviados === 1 ? " pessoa." : " pessoas.") : "Ninguém ativou os avisos ainda, então não foi para ninguém.");
+      }).catch(function (er) { toast(er.message); }).then(function () { bt.disabled = false; });
     });
-    drawList();
+    drawList(); drawQuem();
     g.appendChild(fCard.el);
+    g.appendChild(qCard.el);
     g.appendChild(lCard.el);
   };
 

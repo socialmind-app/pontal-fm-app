@@ -341,3 +341,6 @@ body:has(.nuvem-selo) .toast { bottom: 70px; }
   .item .it-main { flex-basis: calc(100% - 70px); }
   .ge-row { grid-template-columns: 70px 70px 1fr 36px; }
 }
+
+.kpi-linha { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 14px; }
+.kpi-linha .k-big { font-size: 34px; font-weight: 800; color: var(--text); }

@@ -41,7 +41,10 @@ async function preparar() {
     `CREATE TABLE IF NOT EXISTS visitas (id bigserial PRIMARY KEY, visitante text NOT NULL, pagina text NOT NULL, evento text NOT NULL, criado timestamptz NOT NULL DEFAULT now())`,
     `CREATE INDEX IF NOT EXISTS visitas_criado ON visitas (criado)`,
     // quem está com o site aberto agora (uma linha por pessoa, só atualiza a hora)
-    `CREATE TABLE IF NOT EXISTS presenca (visitante text PRIMARY KEY, visto timestamptz NOT NULL DEFAULT now())`
+    `CREATE TABLE IF NOT EXISTS presenca (visitante text PRIMARY KEY, visto timestamptz NOT NULL DEFAULT now())`,
+    // avisos no celular: quem ativou e quais programas quer
+    `CREATE TABLE IF NOT EXISTS push_inscritos (endpoint text PRIMARY KEY, dados jsonb NOT NULL, programas jsonb NOT NULL DEFAULT '[]', criado timestamptz NOT NULL DEFAULT now(), atualizado timestamptz NOT NULL DEFAULT now())`,
+    `CREATE TABLE IF NOT EXISTS push_enviados (chave text PRIMARY KEY, criado timestamptz NOT NULL DEFAULT now())`
   ];
   for (const c of comandos) await query(c);
 }

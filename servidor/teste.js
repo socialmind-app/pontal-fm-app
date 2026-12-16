@@ -107,6 +107,37 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   for (let i = 0; i < 12; i++) r = await pedir("POST", "/api/entrar", { email: "dono@teste.com", senha: "x" });
   assert.equal(r.status, 429); console.log("ok  bloqueia depois de muitas tentativas");
 
+  // ----- avisos no celular -----
+  const enviados = [];
+  srv.push._trocarEnvio(async (sub, corpo) => {
+    if (sub.endpoint.includes("sumiu")) { const e = new Error("gone"); e.statusCode = 410; throw e; }
+    enviados.push({ ep: sub.endpoint, aviso: JSON.parse(corpo) });
+  });
+  r = await pedir("GET", "/api/push/chave"); assert.equal(r.status, 200); assert.ok(r.corpo.chave && r.corpo.chave.length > 40); console.log("ok  chave pública dos avisos");
+  const sub = (n) => ({ endpoint: "https://push.exemplo.com/" + n, keys: { p256dh: "chave-" + n, auth: "auth-" + n } });
+  r = await pedir("POST", "/api/push/inscrever", { sub: { endpoint: "http://inseguro" , keys: {} } }); assert.equal(r.status, 400); console.log("ok  inscrição inválida é recusada");
+  r = await pedir("POST", "/api/push/inscrever", { sub: sub("ana"), programas: ["Manhã Pontal", "Manhã Pontal", "Hora do Amado"] }); assert.equal(r.status, 200);
+  r = await pedir("POST", "/api/push/inscrever", { sub: sub("beto"), programas: ["Hora do Amado"] }); assert.equal(r.status, 200);
+  r = await pedir("POST", "/api/push/inscrever", { sub: sub("sumiu"), programas: ["Manhã Pontal"] }); assert.equal(r.status, 200);
+  r = await pedir("POST", "/api/push/inscrever", { sub: sub("beto"), programas: [] }); assert.equal(r.status, 200); console.log("ok  inscreve e atualiza os programas");
+  r = await pedir("GET", "/api/push/resumo"); assert.equal(r.status, 401);
+  r = await pedir("GET", "/api/push/resumo", null, cracha); assert.equal(r.corpo.inscritos, 3);
+  assert.deepEqual(r.corpo.programas.find(x => x.programa === "Manhã Pontal").n, 2); console.log("ok  resumo só com senha e conta por programa");
+
+  r = await pedir("PUT", "/api/conteudo", { conteudo: { banners: [], programacao: { todos: [{ inicio: "08:00", fim: "11:00", programa: "Manhã Pontal" }, { inicio: "11:00", fim: "12:00", programa: "Hora do Amado" }] } } }, cracha);
+  assert.equal(r.status, 200);
+  // 15/12/2026 é terça; 11:05 em UTC = 08:05 em Linhares
+  let n = await srv.push.conferirProgramas(new Date("2026-12-15T11:05:00Z"));
+  assert.equal(n, 1); assert.equal(enviados.length, 1); assert.equal(enviados[0].ep, "https://push.exemplo.com/ana");
+  assert.match(enviados[0].aviso.titulo, /Manhã Pontal começou/); console.log("ok  avisa só quem pediu quando o programa começa");
+  n = await srv.push.conferirProgramas(new Date("2026-12-15T11:09:00Z")); assert.equal(n, 0); assert.equal(enviados.length, 1); console.log("ok  não repete o aviso");
+  n = await srv.push.conferirProgramas(new Date("2026-12-15T11:40:00Z")); assert.equal(n, 0); console.log("ok  fora da hora não avisa");
+  r = await pedir("GET", "/api/push/resumo", null, cracha); assert.equal(r.corpo.inscritos, 2); console.log("ok  tira quem desinstalou");
+
+  r = await pedir("POST", "/api/push/enviar", { titulo: "Sorteio", msg: "No ar agora!" }); assert.equal(r.status, 401);
+  r = await pedir("POST", "/api/push/enviar", { titulo: "Sorteio", msg: "No ar agora!" }, cracha); assert.equal(r.status, 200); assert.equal(r.corpo.enviados, 2);
+  r = await pedir("POST", "/api/push/enviar", { titulo: "Sorteio", msg: "No ar agora!" }, cracha); assert.equal(r.status, 409); console.log("ok  painel manda aviso para todos (e não repete sem querer)");
+
   console.log("\nTODOS OS TESTES PASSARAM");
   process.exit(0);
 })().catch(e => { console.error("FALHOU:", e); process.exit(1); });

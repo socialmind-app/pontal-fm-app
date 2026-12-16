@@ -313,6 +313,88 @@
   var currentProgram = null;
   var selectedDay = null;
 
+  // ----- avisos no celular: sininho de cada programa -----
+  var API_AVISOS = (window.PontalOnline && window.PontalOnline.api) || "";
+  var AVISOS_KEY = "pontal-avisos-programas";
+  // aberto dentro da página inicial (app instalado): quem pede a permissão é a janela principal
+  var JAN = window;
+  try { if (window.parent !== window && window.parent.location.origin === location.origin) JAN = window.parent; } catch (e) { /* outro site */ }
+  function programasAvisar() { try { return JSON.parse(localStorage.getItem(AVISOS_KEY) || "[]"); } catch (e) { return []; } }
+  function guardarProgramas(l) { try { localStorage.setItem(AVISOS_KEY, JSON.stringify(l)); } catch (e) { /* cheio */ } }
+  function ehIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
+  function instalado() { return (JAN.matchMedia && JAN.matchMedia("(display-mode: standalone)").matches) || JAN.navigator.standalone === true; }
+  function chaveBytes(b64) {
+    var pad = "=".repeat((4 - b64.length % 4) % 4);
+    var s = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    var out = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  function enviarInscricao(sub) {
+    return fetch(API_AVISOS + "/api/push/inscrever", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sub: sub.toJSON ? sub.toJSON() : sub, programas: programasAvisar() })
+    }).then(function (r) { if (!r.ok) throw new Error("servidor"); });
+  }
+  // pede a permissão (tem que ser logo no toque) e inscreve este aparelho
+  function ativarAvisos() {
+    if (!API_AVISOS) return Promise.reject("nao");
+    if (!("serviceWorker" in JAN.navigator) || !("PushManager" in JAN) || !("Notification" in JAN)) {
+      return Promise.reject(ehIOS() && !instalado() ? "ios" : "nao");
+    }
+    return Promise.resolve(JAN.Notification.requestPermission()).then(function (perm) {
+      if (perm !== "granted") throw "negado";
+      // se o aparelho não terminar de preparar em 15 s, avisa em vez de ficar travado
+      return Promise.race([JAN.navigator.serviceWorker.ready, new Promise(function (_, n) { setTimeout(function () { n("demora"); }, 15000); })]);
+    }).then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (s) {
+        if (s) return s;
+        return fetch(API_AVISOS + "/api/push/chave").then(function (r) { return r.json(); }).then(function (j) {
+          if (!j || !j.chave) throw "servidor";
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBytes(j.chave) });
+        });
+      });
+    }).then(function (sub) { return enviarInscricao(sub).then(function () { return sub; }); });
+  }
+  function explicarAviso(e) {
+    if (e === "ios") toast("No iPhone, primeiro instale o app: toque em Compartilhar e depois em “Adicionar à Tela de Início”. Depois abra pelo ícone e toque no sininho de novo.");
+    else if (e === "negado") toast("Os avisos estão bloqueados. Libere as notificações da Pontal FM nas configurações do aparelho.");
+    else if (e === "nao") toast("Este aparelho não aceita avisos por aqui.");
+    else toast("Não deu para ativar agora. Confira a internet e tente de novo.");
+  }
+  function sinoDoPrograma(nome) {
+    var on = programasAvisar().indexOf(nome) > -1;
+    var b = el("button", "sino" + (on ? " on" : ""));
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(on));
+    b.setAttribute("aria-label", on ? "Parar de avisar quando " + nome + " começar" : "Me avise quando " + nome + " começar");
+    b.title = on ? "Aviso ligado" : "Me avise quando começar";
+    b.appendChild(icon("bell"));
+    b.addEventListener("click", function () {
+      var lista = programasAvisar();
+      if (lista.indexOf(nome) > -1) {
+        guardarProgramas(lista.filter(function (x) { return x !== nome; }));
+        renderDay();
+        toast("Pronto, não vou mais avisar de " + nome + ".");
+        if ("serviceWorker" in JAN.navigator) JAN.navigator.serviceWorker.ready
+          .then(function (reg) { return reg.pushManager.getSubscription(); })
+          .then(function (s) { if (s) return enviarInscricao(s); }).catch(function () { /* tenta depois */ });
+        return;
+      }
+      lista.push(nome); guardarProgramas(lista);
+      ativarAvisos().then(function () {
+        renderDay();
+        toast("Combinado! Te aviso quando " + nome + " começar.");
+        track("aviso_programa", { programa: nome });
+      }).catch(function (e) {
+        guardarProgramas(programasAvisar().filter(function (x) { return x !== nome; }));
+        renderDay();
+        explicarAviso(e);
+      });
+    });
+    return b;
+  }
+
   function renderPrograms() {
     var now = nowAtRadio();
     var list = grade(now.day);
@@ -393,6 +475,7 @@
       info.appendChild(el("small", null, label(p.inicio) + " – " + label(p.fim) + (sp ? " · Oferecimento " + sp : "")));
       li.appendChild(th);
       li.appendChild(info);
+      li.appendChild(sinoDoPrograma(p.programa));
       if (li.className === "now") {
         var b = el("span", "badge-live sm");
         b.appendChild(el("span", "dot"));
@@ -764,18 +847,27 @@
 
   // notificações
   function notifLabel() {
-    if (!("Notification" in window)) return "Não disponível neste aparelho";
-    return Notification.permission === "granted" ? "Ativadas" :
-      Notification.permission === "denied" ? "Bloqueadas nas configurações do aparelho" : "Avisos de promoções e programas";
+    if (!("Notification" in JAN)) return ehIOS() && !instalado() ? "No iPhone, instale o app para receber avisos" : "Não disponível neste aparelho";
+    return JAN.Notification.permission === "granted" ? "Ativadas" :
+      JAN.Notification.permission === "denied" ? "Bloqueadas nas configurações do aparelho" : "Avisos de promoções e programas";
   }
   $("notifTxt").textContent = notifLabel();
   $("notifBtn").addEventListener("click", function () {
-    if (!("Notification" in window)) { toast("Seu aparelho não permite notificações por aqui."); return; }
-    Notification.requestPermission().then(function () {
+    ativarAvisos().then(function () {
       $("notifTxt").textContent = notifLabel();
-      if (Notification.permission === "granted") { toast("Notificações ativadas!"); track("notificacao_ativada"); }
-    });
+      toast("Avisos ativados! Toque no sininho de um programa para saber quando ele começa.");
+      track("notificacao_ativada");
+    }).catch(function (e) { $("notifTxt").textContent = notifLabel(); explicarAviso(e); });
   });
+  // mantém a inscrição em dia no servidor (1 vez por dia)
+  (function () {
+    var hoje = new Date().toDateString();
+    if (!API_AVISOS || !("serviceWorker" in JAN.navigator) || !("PushManager" in JAN) || localStorage.getItem("pontal-avisos-dia") === hoje) return;
+    if (!("Notification" in JAN) || JAN.Notification.permission !== "granted") return;
+    JAN.navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (s) { if (s) return enviarInscricao(s).then(function () { localStorage.setItem("pontal-avisos-dia", hoje); }); })
+      .catch(function () { /* tenta amanhã */ });
+  })();
 
   // ===================================================================
   //  TIMER PARA DESLIGAR

@@ -16,6 +16,7 @@ const express = require("express");
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const banco = require("./banco");
+const push = require("./push");
 
 const PORTA = process.env.PORT || 3000;
 const ADMINS = String(process.env.ADMIN_EMAILS || "").split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
@@ -303,12 +304,54 @@ app.get("/api/estatisticas", rota(async (req) => {
 }));
 
 // ---------------------------------------------------------------------
+//  Avisos no celular (notificações)
+// ---------------------------------------------------------------------
+const pushPorIp = new Map();
+function limitePush(req) {
+  const k = req.ip || "?"; const agora = Date.now();
+  const t = (pushPorIp.get(k) || []).filter(x => agora - x < 60000);
+  if (t.length >= 30) throw new Erro(429, "Muitos pedidos. Tente daqui a pouco.");
+  t.push(agora); pushPorIp.set(k, t);
+  if (pushPorIp.size > 5000) pushPorIp.clear();
+}
+app.get("/api/push/chave", rota(async () => ({ chave: push.chavePublica() })));
+app.post("/api/push/inscrever", rota(async (req) => {
+  limitePush(req);
+  const sub = push.validarInscricao(req.body && req.body.sub);
+  if (!sub) throw new Erro(400, "Inscrição inválida.");
+  await push.inscrever(sub, push.limparProgramas(req.body.programas));
+  return { ok: true };
+}));
+app.post("/api/push/sair", rota(async (req) => {
+  limitePush(req);
+  await push.sair(req.body && req.body.endpoint);
+  return { ok: true };
+}));
+app.get("/api/push/resumo", rota(async (req) => { await exigirLogin(req); return push.resumo(); }));
+let ultimoAviso = { txt: "", em: 0 };
+app.post("/api/push/enviar", rota(async (req) => {
+  await exigirLogin(req);
+  const titulo = String((req.body && req.body.titulo) || "").trim().slice(0, 60);
+  const msg = String((req.body && req.body.msg) || "").trim().slice(0, 160);
+  if (!titulo || !msg) throw new Erro(400, "Preencha o título e a mensagem.");
+  // evita mandar o mesmo aviso duas vezes sem querer
+  if (ultimoAviso.txt === titulo + msg && Date.now() - ultimoAviso.em < 120000) throw new Erro(409, "Esse aviso acabou de ser enviado.");
+  ultimoAviso = { txt: titulo + msg, em: Date.now() };
+  return push.enviarParaTodos(titulo, msg);
+}));
+
+// ---------------------------------------------------------------------
 async function iniciar() {
   await banco.preparar();
   SEGREDO = process.env.SEGREDO_SESSAO || await banco.segredo();
+  await push.preparar();
+  // confere a programação a cada 30 segundos e avisa quem pediu quando um programa começa
+  const conferir = () => push.conferirProgramas().catch(e => console.error("avisos:", e.message));
+  setInterval(conferir, 30000).unref();
+  setTimeout(conferir, 5000).unref();
   if (!ADMINS.length) console.warn("ATENÇÃO: ADMIN_EMAILS vazio — ninguém consegue entrar no painel.");
   if (!CODIGO) console.warn("ATENÇÃO: CODIGO_ACESSO vazio — não dá para criar senha.");
   app.listen(PORTA, () => console.log("Servidor da Pontal FM na porta " + PORTA + (banco.local ? " (banco local de teste)" : "")));
 }
 if (require.main === module) iniciar().catch(e => { console.error(e); process.exit(1); });
-module.exports = { app, iniciar, _trocarConferirGoogle: f => { conferirGoogle = f; }, _zerarTentativas: () => tentativas.clear() };
+module.exports = { app, iniciar, push, _trocarConferirGoogle: f => { conferirGoogle = f; }, _zerarTentativas: () => tentativas.clear() };
