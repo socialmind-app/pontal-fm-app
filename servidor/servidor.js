@@ -17,6 +17,7 @@ const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const banco = require("./banco");
 const push = require("./push");
+const redacao = require("./redacao");
 
 const PORTA = process.env.PORT || 3000;
 const ADMINS = String(process.env.ADMIN_EMAILS || "").split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
@@ -382,6 +383,16 @@ app.get("/api/ouvintes", rota(async (req) => {
 // ---------------------------------------------------------------------
 const PALAVRAS_PROIBIDAS = /\b(porra|caralho|buceta|puta|puto|merda|fdp|vagabund[ao]|viad[oa]|cuz[aã]o|arrombad[oa]|desgra[cç]ad[oa]|piranha|corno|otari[oa]|babaca|pau no cu|vai se foder|foda-se|fod[ae]r)\b/i;
 const TEM_LINK = /(https?:\/\/|www\.|\.(com|net|org|br|io|me|ly)\b|@\w{3,})/i;
+// ---------- notícia escrita com IA (a equipe revisa antes de publicar) ----------
+app.get("/api/redacao", rota(async (req) => { await exigirLogin(req); return { ligada: redacao.ligada() }; }));
+app.post("/api/redacao", rota(async (req) => {
+  await exigirLogin(req);
+  const link = String((req.body || {}).link || "");
+  if (!/^https:\/\//.test(link)) throw new Erro(400, "Escolha uma notícia da lista.");
+  try { return await redacao.escrever(link); }
+  catch (e) { if (e.status) throw new Erro(e.status, e.message); console.error("redacao:", e.message); throw new Erro(502, "A IA não respondeu agora. Tente de novo em instantes."); }
+}));
+
 app.get("/api/recados", rota(async (req, res) => {
   res.setHeader("Cache-Control", "no-cache");
   const r = await banco.query("SELECT id, nome, bairro, foto, texto, criado FROM recados WHERE NOT oculto ORDER BY criado DESC LIMIT 60");
@@ -438,4 +449,4 @@ async function iniciar() {
   app.listen(PORTA, () => console.log("Servidor da Pontal FM na porta " + PORTA + (banco.local ? " (banco local de teste)" : "")));
 }
 if (require.main === module) iniciar().catch(e => { console.error(e); process.exit(1); });
-module.exports = { app, iniciar, push, _trocarConferirGoogle: f => { conferirGoogle = f; }, _zerarTentativas: () => tentativas.clear() };
+module.exports = { app, iniciar, push, redacao, _trocarConferirGoogle: f => { conferirGoogle = f; }, _zerarTentativas: () => tentativas.clear() };

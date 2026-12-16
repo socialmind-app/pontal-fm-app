@@ -182,6 +182,25 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await pedir("GET", "/api/recados/todos", null, cracha); assert.equal(r.corpo.recados.length, 5); assert.equal(r.corpo.recados.find(x => String(x.id) === String(rid)).oculto, true);
   console.log("ok  painel tira recado do mural sem apagar");
 
+  // ---------- escrever com IA ----------
+  const R = srv.redacao;
+  r = await pedir("GET", "/api/redacao", null, cracha); assert.equal(r.corpo.ligada, false); console.log("ok  sem chave a IA aparece desligada");
+  r = await pedir("POST", "/api/redacao", { link: "https://jornal.test/a" }, cracha); assert.equal(r.status, 503);
+  const LISTA_T = JSON.stringify({ noticias: [{ titulo: "Ponte nova em Linhares", resumo: "Obra começa segunda.", link: "https://jornal.test/a", fonte: "A Gazeta" }] });
+  const MATERIA = "<html><nav><p>Menu do site com muitos links para outras partes</p></nav><p>A prefeitura de Linhares anunciou nesta terça-feira a construção de uma ponte nova sobre o rio.</p><p>A obra deve durar oito meses e vai ligar dois bairros da cidade, segundo a prefeitura.</p><p>Leia também: outra coisa qualquer que não é da matéria</p></html>";
+  let pedidoIA = "";
+  R._trocar(async (sis, ped) => { pedidoIA = ped; return 'Aqui está: {"titulo":"Linhares vai ganhar ponte nova","resumo":"Obra liga dois bairros.","texto":"A prefeitura anunciou.\\n\\nA obra dura oito meses."}'; },
+    async (url) => url.startsWith("https://pontalfmlinhares") ? LISTA_T : MATERIA);
+  r = await pedir("POST", "/api/redacao", { link: "https://jornal.test/a" }); assert.equal(r.status, 401);
+  r = await pedir("POST", "/api/redacao", { link: "https://outro.test/x" }, cracha); assert.equal(r.status, 404); console.log("ok  IA só lê notícia que está na lista do robô");
+  r = await pedir("POST", "/api/redacao", { link: "https://jornal.test/a" }, cracha); assert.equal(r.status, 200);
+  assert.equal(r.corpo.titulo, "Linhares vai ganhar ponte nova"); assert.equal(r.corpo.fonte, "A Gazeta"); assert.equal(r.corpo.link, "https://jornal.test/a");
+  assert.ok(pedidoIA.includes("oito meses")); assert.ok(!pedidoIA.includes("Menu do site")); assert.ok(!pedidoIA.includes("Leia também"));
+  console.log("ok  IA escreve com a matéria (sem menu) e devolve a fonte");
+  R._trocar(async () => "não sei", async (url) => url.startsWith("https://pontalfmlinhares") ? LISTA_T : MATERIA);
+  r = await pedir("POST", "/api/redacao", { link: "https://jornal.test/a" }, cracha); assert.equal(r.status, 502); console.log("ok  resposta estranha da IA vira aviso, não erro");
+  R._trocar(null, null);
+
   console.log("\nTODOS OS TESTES PASSARAM");
   process.exit(0);
 })().catch(e => { console.error("FALHOU:", e); process.exit(1); });

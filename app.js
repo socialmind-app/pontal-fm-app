@@ -1107,6 +1107,14 @@
     box.appendChild(el("h1", null, n.titulo));
     box.appendChild(el("p", "lead", n.resumo));
     var text = el("div", "text"); paragraphs(text, n.texto); box.appendChild(text);
+    if (n.fonte) {
+      var fonte = el("p", "art-fonte", "Fonte: ");
+      if (/^https?:\/\//.test(n.fonteLink || "")) {
+        var fl = el("a", null, n.fonte); fl.href = n.fonteLink; fl.target = "_blank"; fl.rel = "noopener";
+        fonte.appendChild(fl);
+      } else fonte.appendChild(document.createTextNode(n.fonte));
+      box.appendChild(fonte);
+    }
     var actions = el("div", "art-actions");
     var sh = el("button", "btn btn-ghost"); sh.type = "button";
     sh.appendChild(icon("share")); sh.appendChild(document.createTextNode("Compartilhar"));

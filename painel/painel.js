@@ -1061,9 +1061,75 @@
   }
   function hoje() { return new Date().toLocaleDateString("pt-BR"); }
 
+  // notícias de Linhares que o robô achou: a equipe escreve a versão da Pontal (à mão ou com IA)
+  function paraReescrever(cardNoticias) {
+    var c = card({ title: "Escrever notícia a partir dos jornais", desc: "Escolha uma notícia de Linhares. A versão da Pontal abre dentro do app e leva a fonte no final.", span: 12 });
+    var API = String(C.api || "").replace(/\/+$/, ""), cr = "";
+    try { cr = localStorage.getItem("pontal-painel-cracha") || ""; } catch (e) { /* ignora */ }
+    var iaLigada = false;
+    function formulario() { var fs = cardNoticias.querySelectorAll("form:not(.edicao)"); return fs[fs.length - 1]; }
+    function preencher(v, aviso) {
+      var f = formulario(); if (!f) return;
+      ["titulo", "resumo", "texto", "fonte", "fonteLink"].forEach(function (k) { if (f.elements[k] && v[k] != null) f.elements[k].value = v[k]; });
+      if (f.elements.categoria) f.elements.categoria.value = "Linhares";
+      if (f.elements.data) f.elements.data.value = hoje();
+      f.scrollIntoView({ block: "start", behavior: "smooth" });
+      setTimeout(function () { if (f.elements.titulo) f.elements.titulo.focus({ preventScroll: true }); }, 400);
+      toast(aviso);
+    }
+    var lista = h("div", { class: "items" }, [h("p", { class: "sub", text: "Carregando as notícias…" })]);
+    var aviso = h("p", { class: "sub hint" });
+    c.body.appendChild(aviso);
+    c.body.appendChild(lista);
+    function desenhar(L) {
+      lista.innerHTML = "";
+      if (!L.length) { semDados(lista, "O robô ainda não trouxe notícias de Linhares. Tente de novo daqui a pouco."); return; }
+      L.forEach(function (n) {
+        var quando = new Date(n.data).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+        var bIA = h("button", { class: "btn btn-sm btn-primary", type: "button" }, ["✨ Escrever com IA"]);
+        var bMao = h("button", { class: "btn btn-sm", type: "button" }, [icon("edit"), "Escrever eu"]);
+        bMao.addEventListener("click", function () {
+          preencher({ titulo: n.titulo, resumo: n.resumo || "", texto: "", fonte: n.fonte, fonteLink: n.link },
+            "Reescreva com as palavras da Pontal antes de publicar.");
+        });
+        bIA.addEventListener("click", function () {
+          if (!iaLigada) { toast("A IA ainda não foi ligada. Use “Escrever eu” por enquanto."); return; }
+          bIA.disabled = true; bIA.textContent = "Escrevendo…";
+          fetch(API + "/api/redacao", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cr }, body: JSON.stringify({ link: n.link }) })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.erro || "Não deu certo agora."); return j; }); })
+            .then(function (j) {
+              preencher({ titulo: j.titulo, resumo: j.resumo, texto: j.texto, fonte: j.fonte, fonteLink: j.link },
+                j.so_resumo ? "Pronto! O site do jornal não abriu, então a IA usou só o resumo. Confira bem." : "Pronto! Leia e confira os fatos antes de publicar.");
+            })
+            .catch(function (e) { toast(e.message); })
+            .then(function () { bIA.disabled = false; bIA.textContent = "✨ Escrever com IA"; });
+        });
+        var a = h("a", { href: n.link, target: "_blank", rel: "noopener", text: "ver matéria" });
+        lista.appendChild(h("div", { class: "item" }, [
+          h("div", { class: "it-main" }, [h("strong", { text: n.titulo }), h("small", null, [n.fonte + " · " + quando + " · ", a])]),
+          bIA, bMao
+        ]));
+      });
+    }
+    fetch("../dados/noticias.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) { desenhar((d.noticias || []).filter(function (n) { return n.area === "regiao"; }).slice(0, 15)); })
+      .catch(function () { lista.innerHTML = ""; semDados(lista, "Não consegui carregar as notícias agora."); });
+    if (API && cr) {
+      fetch(API + "/api/redacao", { headers: { Authorization: "Bearer " + cr }, cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .then(function (j) {
+          iaLigada = !!j.ligada;
+          aviso.textContent = iaLigada ? "A IA escreve um rascunho com as palavras da Pontal. Sempre leia e confira antes de publicar."
+            : "A IA ainda não foi ligada (falta colar a chave da Pontal no servidor). Por enquanto, toque em “Escrever eu”.";
+        }).catch(function () { aviso.textContent = "Toque em “Escrever eu” para começar com o título e a fonte já preenchidos."; });
+    } else aviso.textContent = "Toque em “Escrever eu” para começar com o título e a fonte já preenchidos.";
+    return c.el;
+  }
+
   PAGES.site = function (g) {
     g.appendChild(publishBar());
-    g.appendChild(manager({
+    var cardNoticias = manager({
       title: "Notícias da Pontal", desc: "Aparecem na página inicial e em Notícias, antes das notícias automáticas", key: "noticias", span: 12, prepend: true, addLabel: "Publicar notícia", imagem: TAM_NOTICIA,
       line1: function (n) { return n.titulo; }, line2: function (n) { return n.categoria + " · " + n.data; },
       fields: [
@@ -1071,10 +1137,19 @@
         { label: "Categoria", name: "categoria", half: true, ph: "Pontal FM, Linhares, Promoção, Programação" },
         { label: "Data", name: "data", half: true, value: hoje },
         { label: "Resumo (1 frase)", name: "resumo", req: true },
-        { label: "Texto completo", name: "texto", area: true, ph: "Deixe uma linha em branco entre os parágrafos" }
+        { label: "Texto completo", name: "texto", area: true, ph: "Deixe uma linha em branco entre os parágrafos" },
+        { label: "Fonte (de onde veio)", name: "fonte", half: true, ph: "Ex.: A Gazeta. Deixe vazio se é da Pontal" },
+        { label: "Link da fonte", name: "fonteLink", half: true, ph: "https://…" }
       ],
-      build: function (v) { return { id: "n" + Date.now(), titulo: v.titulo, categoria: v.categoria || "Pontal FM", data: v.data || hoje(), resumo: v.resumo, texto: v.texto || v.resumo, exemplo: false }; }
-    }));
+      build: function (v) {
+        var n = { id: "n" + Date.now(), titulo: v.titulo, categoria: v.categoria || "Pontal FM", data: v.data || hoje(), resumo: v.resumo, texto: v.texto || v.resumo, exemplo: false };
+        if (v.fonte) n.fonte = v.fonte;
+        if (/^https?:\/\//.test(v.fonteLink || "")) n.fonteLink = v.fonteLink;
+        return n;
+      }
+    });
+    g.appendChild(paraReescrever(cardNoticias));
+    g.appendChild(cardNoticias);
     g.appendChild(manager({
       title: "Eventos", desc: "Agenda da rádio", key: "eventos", addLabel: "Adicionar evento",
       line1: function (e) { return e.titulo; }, line2: function (e) { return e.data + " às " + e.hora + " · " + e.local; },
@@ -1792,7 +1867,7 @@
         var ajudaSalva = NUVEM ? " Tudo o que você muda vai sozinho para o site." : "";
         return abas(g, "conteudo", [
           { id: "programacao", nome: "Programação", ajuda: "Os horários dos programas em cada dia." + ajudaSalva, desenhar: function (gg) { pegar("programacao", gg); } },
-          { id: "noticias", nome: "Notícias", ajuda: "Notícias da Pontal aparecem antes das notícias automáticas." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Notícias da Pontal"]); } },
+          { id: "noticias", nome: "Notícias", ajuda: "Notícias da Pontal aparecem antes das notícias automáticas." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Escrever notícia a partir dos jornais", "Notícias da Pontal"]); } },
           { id: "banners", nome: "Banners", ajuda: "Artes dos patrocinadores que passam no alto do app." + ajudaSalva, desenhar: function (gg) { pegar("publicidade", gg, ["Banners do app"]); } },
           { id: "ofertas", nome: "Ofertas", ajuda: "Descontos e cupons das lojas parceiras para os ouvintes." + ajudaSalva, desenhar: function (gg) { pegar("publicidade", gg, ["Ofertas exclusivas"]); } },
           { id: "eventos", nome: "Eventos", ajuda: "Shows, festas e ações da rádio." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Eventos"]); } },
