@@ -1356,11 +1356,11 @@
 
   // cada opção da tela Anuncie tem o seu valor; a rádio troca os valores no painel (Anunciantes → Preços no app)
   var PLANOS = [
-    { id: "banner", icone: "image", titulo: "Banner no site e no app", preco: "R$ 150 por mês", texto: "Sua marca no carrossel da tela inicial, com link para seu WhatsApp ou site.", itens: ["Aparece para todos que abrem o app e o site", "Com a foto do seu produto ou da sua loja"] },
+    { id: "banner", icone: "image", titulo: "Banner no site e no app", preco: "R$ 80 por mês", texto: "Sua marca no carrossel da tela inicial, com link para seu WhatsApp ou site.", itens: ["Aparece para todos que abrem o app e o site", "Com a foto do seu produto ou da sua loja"] },
     { id: "spot", icone: "volume", titulo: "Spot em áudio", preco: "R$ 400 por mês", texto: "Seu comercial toca na rádio e antes do ao vivo no app.", itens: ["5 vezes por dia, de segunda a sábado", "Gravação do spot com a voz da rádio: R$ 100 (uma vez só)"] },
     { id: "patrocinio", icone: "mic", titulo: "Patrocínio de programa", preco: "R$ 600 por mês", texto: "“Oferecimento” do seu programa favorito, citado pelo locutor.", itens: ["Nome no player e na programação", "Chamadas ao vivo"] },
-    { id: "oferta", icone: "tag", titulo: "Oferta exclusiva", preco: "R$ 100 por mês", texto: "Cupom de desconto só para quem ouve a Pontal.", itens: ["Vitrine na aba Ofertas", "Botão direto para seu WhatsApp"] },
-    { id: "redes", icone: "insta", titulo: "Redes sociais da Pontal", preco: "A partir de R$ 80", texto: "Sua empresa no Instagram e no Facebook da rádio.", itens: ["3 stories no mesmo dia: R$ 80", "Post no feed (Instagram e Facebook): R$ 150", "Reels gravado pela rádio, em parceria: R$ 300"] }
+    { id: "oferta", icone: "tag", titulo: "Oferta exclusiva", preco: "R$ 50 por mês", texto: "Cupom de desconto só para quem ouve a Pontal.", itens: ["Vitrine na aba Ofertas", "Botão direto para seu WhatsApp"] },
+    { id: "redes", icone: "insta", titulo: "Redes sociais da Pontal", preco: "A partir de R$ 50", texto: "Sua empresa no Instagram e no Facebook da rádio.", itens: ["3 stories no mesmo dia: R$ 50", "Post no feed (Instagram e Facebook): R$ 100", "Reels gravado pela rádio, em parceria: R$ 200"] }
   ];
   function precoDo(p) {
     var v = K.precosAnuncio && K.precosAnuncio[p.id];

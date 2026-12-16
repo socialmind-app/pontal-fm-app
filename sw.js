@@ -1,6 +1,6 @@
 // Guarda a "casca" do app para abrir rápido e funcionar mesmo com internet fraca.
 // O áudio ao vivo e o "tocando agora" nunca passam pelo cache.
-var CACHE = "pontal-fm-v42";
+var CACHE = "pontal-fm-v43";
 var SHELL = [
   "./",
   "index.html",

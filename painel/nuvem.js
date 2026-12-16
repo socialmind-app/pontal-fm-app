@@ -24,7 +24,7 @@
 
   function carregarPainel() {
     var s = document.createElement("script");
-    s.src = "painel.js?v=40";
+    s.src = "painel.js?v=41";
     document.body.appendChild(s);
   }
   window.PontalNuvem = { ligada: !!API };

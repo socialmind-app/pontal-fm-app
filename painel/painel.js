@@ -688,11 +688,11 @@
   // ---------- PUBLICIDADE (edita o conteúdo do app) ----------
   // valores que aparecem em cada opção da tela "Anuncie" do app
   var OPCOES_ANUNCIO = [
-    { id: "banner", nome: "Banner no site e no app", preco: "R$ 150 por mês", itens: "Aparece para todos que abrem o app e o site\nCom a foto do seu produto ou da sua loja" },
+    { id: "banner", nome: "Banner no site e no app", preco: "R$ 80 por mês", itens: "Aparece para todos que abrem o app e o site\nCom a foto do seu produto ou da sua loja" },
     { id: "spot", nome: "Spot em áudio", preco: "R$ 400 por mês", itens: "5 vezes por dia, de segunda a sábado\nGravação do spot com a voz da rádio: R$ 100 (uma vez só)" },
     { id: "patrocinio", nome: "Patrocínio de programa", preco: "R$ 600 por mês", itens: "Nome no player e na programação\nChamadas ao vivo" },
-    { id: "oferta", nome: "Oferta exclusiva", preco: "R$ 100 por mês", itens: "Vitrine na aba Ofertas\nBotão direto para seu WhatsApp" },
-    { id: "redes", nome: "Redes sociais da Pontal", preco: "A partir de R$ 80", itens: "3 stories no mesmo dia: R$ 80\nPost no feed (Instagram e Facebook): R$ 150\nReels gravado pela rádio, em parceria: R$ 300" }
+    { id: "oferta", nome: "Oferta exclusiva", preco: "R$ 50 por mês", itens: "Vitrine na aba Ofertas\nBotão direto para seu WhatsApp" },
+    { id: "redes", nome: "Redes sociais da Pontal", preco: "A partir de R$ 50", itens: "3 stories no mesmo dia: R$ 50\nPost no feed (Instagram e Facebook): R$ 100\nReels gravado pela rádio, em parceria: R$ 200" }
   ];
   PAGES.precosAnuncio = function (g) {
     var c = card({ title: "Preços na tela Anuncie", desc: "Cada opção mostra o seu valor no app. Mude aqui e salve: vale na hora para todo mundo.", span: 12 });
