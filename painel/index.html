@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Painel Pontal">
-  <link rel="stylesheet" href="painel.css?v=38">
+  <link rel="stylesheet" href="painel.css?v=40">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -52,6 +52,7 @@
       <div class="brand">
         <img src="../assets/icon-192.png" alt="" width="40" height="40">
         <div><strong>Pontal FM</strong><small>Painel da direção</small></div>
+        <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir o menu" aria-expanded="false" aria-controls="nav"><svg class="i"><use href="#i-menu"/></svg><span id="menuAtual">Menu</span></button>
       </div>
       <nav class="nav" id="nav" aria-label="Seções do painel">
         <button type="button" data-page="inicio" class="active"><svg class="i"><use href="#i-grid"/></svg>Início</button>
@@ -63,6 +64,7 @@
       </nav>
       <a class="side-link" href="../" target="_blank" rel="noopener"><svg class="i"><use href="#i-external"/></svg>Abrir o site da rádio</a>
     </aside>
+    <div class="menu-fundo" id="menuFundo" hidden></div>
 
     <main class="main">
       <header class="top">
@@ -90,6 +92,6 @@
 
   <script src="../config.js"></script>
   <script src="../conteudo.js"></script>
-  <script src="nuvem.js?v=12"></script>
+  <script src="nuvem.js?v=13"></script>
 </body>
 </html>

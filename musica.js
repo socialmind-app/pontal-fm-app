@@ -23,12 +23,16 @@
     var s = String(raw).replace(/(\.(mp3|mpeg|mpga|aac|m4a|wav|ogg|flac|wma))+$/i, "")
       .replace(/([A-Za-z])_(T|S|LL|RE|VE|D|M)\b/gi, "$1'$2")   // DON_T → DON'T
       .replace(/_/g, " ").replace(/\s+/g, " ").trim();
+    // nome com tracinho no lugar do espaço ("20-TOCA-O-SEU-CORACAO-"): vira "20 TOCA O SEU CORACAO"
+    if (s.indexOf(" ") < 0 && /-/.test(s)) s = s.replace(/-+/g, " ").trim();
+    s = s.replace(/\s*\(\d{1,2}\)$/, "").replace(/[\s\-–]+$/, "").trim();   // "(1)" de arquivo copiado
     if (!s || s.toUpperCase() === C.nome.toUpperCase()) return null;
     if (C.ignorarMetadados && C.ignorarMetadados.test(s)) return null;
     var parts = s.split(/\s+-\s+/);
     // tira número de faixa do começo ("11 Nome da música")
     parts = parts.map(function (p) { return p.replace(/^(\d{2,3}[\s.\-]+|\d[.\-]\s*)(?=\D)/, ""); });
     parts = parts.filter(function (p) { return !/^\d{1,3}\.?$/.test(p); });   // "08 - Música": o 08 é a faixa, não o cantor
+    if (C.ignorarMetadados && parts.length && C.ignorarMetadados.test(parts[0])) return null;   // "15 CHAMADA" também é vinheta
     if (parts.length >= 2) return { artist: smartCase(parts.shift()), title: smartCase(parts.join(" - ")) };
     return { artist: "", title: smartCase(parts[0] || s) };
   }
@@ -46,7 +50,7 @@
     });
   }
 
-  var CAPA_KEY = "pontal-capas";
+  var CAPA_KEY = "pontal-capas2";   // trocado em 16/12/2026: as buscas antigas sem cantor ficavam salvas como "sem capa"
   var capaCache = (function () { try { return JSON.parse(localStorage.getItem(CAPA_KEY) || "{}"); } catch (e) { return {}; } })();
   function normTxt(s) {
     return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
@@ -92,6 +96,12 @@
         .then(function (res) {
           var img = function (r) { return r.artworkUrl100.replace(/\/\d+x\d+bb\./, "/600x600bb."); };
           var r = res.filter(function (x) { return x.artworkUrl100 && confere(x, alvo); })[0];
+          // a rádio mandou só o nome da música (sem cantor): aceita quando o nome bate inteirinho
+          // e não é curto demais (nome curto como "Menina" tem muitas músicas iguais)
+          if (!r && !sg.artist && alvo.length >= 10) {
+            r = res.filter(function (x) { return x.artworkUrl100 && normTxt(limpaFaixa(x.trackName)) === alvo; })[0];
+            if (r) return { img: img(r), artist: String(r.artistName).split(/\s+&\s+/)[0], title: limpaFaixa(r.trackName) };
+          }
           if (r) {
             var vistos = {};
             var artista = String(r.artistName).split(/\s+&\s+/).filter(function (p) { var k = normTxt(p); if (vistos[k]) return false; vistos[k] = 1; return true; }).join(" & ");

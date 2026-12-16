@@ -45,6 +45,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .brand strong { display: block; font-size: 16px; }
 .brand small { color: var(--text-2); font-size: 12px; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
+.menu-btn { display: none; }
+@keyframes gavetaEntra { from { transform: translateX(-100%); } to { transform: none; } }
 .nav button {
   display: flex; align-items: center; gap: 12px;
   padding: 10px 12px; border: 0; border-radius: 10px;
@@ -271,12 +273,25 @@ tr:last-child td { border-bottom: 0; }
 @media (max-width: 860px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .kpi .k-value { font-size: 26px; }
-  .side { position: sticky; top: 0; height: auto; z-index: 10; padding: 12px; gap: 10px; flex-direction: column; }
+  /* no celular: barra fina em cima e o menu abre numa gaveta pela esquerda */
+  .side { position: sticky; top: 0; height: auto; z-index: 40; padding: 10px 12px; gap: 0; flex-direction: column; }
   .brand { padding: 0; }
-  .nav { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 4px; }
-  .nav::-webkit-scrollbar { display: none; }
-  .nav button { flex: none; padding: 8px 12px; font-size: 13px; }
-  .side-link { display: none; }
+  .brand img { width: 34px; height: 34px; }
+  .menu-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; max-width: 55%; }
+  .menu-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav, .side-link { display: none; }
+  body.menu-aberto { overflow: hidden; }
+  body.menu-aberto .nav {
+    display: flex; flex-direction: column; gap: 4px;
+    position: fixed; top: 0; left: 0; bottom: 0; width: min(300px, 82vw); z-index: 60;
+    padding: 76px 14px 20px; background: #0a1129; border-right: 1px solid var(--line);
+    box-shadow: 20px 0 50px rgba(0,0,0,.5); overflow-y: auto; animation: gavetaEntra .22s ease-out;
+  }
+  body.menu-aberto .nav button { padding: 14px; font-size: 16px; }
+  body.menu-aberto .side-link { display: flex; position: fixed; left: 14px; bottom: 18px; width: calc(min(300px, 82vw) - 28px); z-index: 61; background: #0a1129; }
+  .menu-fundo { position: fixed; inset: 0; z-index: 50; background: rgba(3,8,24,.6); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  body.menu-aberto .side { z-index: 70; }
+  body.menu-aberto .brand { position: relative; z-index: 62; }
   .main { padding: 18px 14px 48px; }
   .form .row2 { grid-template-columns: 1fr; }
 }

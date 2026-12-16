@@ -690,9 +690,9 @@
   var OPCOES_ANUNCIO = [
     { id: "banner", texto: "Uma imagem da sua empresa que passa no carrossel da tela inicial do app e do site da Pontal. Quem toca no banner vai direto para o seu WhatsApp, Instagram ou site.", nome: "Banner no site e no app", preco: "R$ 80 por mês", itens: "Fica no ar o mês inteiro, 24 horas por dia\nAparece para quem ouve a rádio pelo celular e pelo computador\nVocê manda a foto ou a arte; se não tiver, a rádio ajuda a montar\nPode trocar a imagem 1 vez por mês (uma promoção nova, por exemplo)" },
     { id: "spot", texto: "Um comercial em áudio de até 30 segundos falando da sua empresa, que toca no meio da programação da rádio.", nome: "Spot em áudio", preco: "R$ 400 por mês", itens: "Toca 5 vezes por dia, de segunda a sábado, em horários diferentes\nQuem ouve no rádio, no app e no site escuta\nA rádio grava com a voz dos locutores: R$ 100, uma vez só (se já tiver o áudio pronto, não paga)\nPode trocar o texto do comercial 1 vez por mês" },
-    { id: "patrocinio", texto: "Sua empresa vira a patrocinadora de um programa da Pontal. O locutor fala: “Este programa tem o oferecimento de…” com o nome da sua empresa.", nome: "Patrocínio de programa", preco: "R$ 600 por mês", itens: "Nome citado ao vivo pelo locutor na abertura e no encerramento\nNome da empresa no player do app e na programação, no horário do programa\nVocê escolhe o programa (conforme o que estiver livre)\nSó 1 patrocinador por programa: sua marca fica sozinha" },
+    { id: "patrocinio", texto: "O pacote mais completo: sua empresa vira a patrocinadora de um programa da Pontal e aparece na rádio, no app, no site e nas redes sociais.", nome: "Patrocínio de programa", preco: "R$ 750 por mês", itens: "Nome citado ao vivo pelo locutor na abertura e no encerramento do programa\nChamadas do programa durante o dia com o nome da sua empresa (“Tarde Pontal, oferecimento de…”)\nNome da empresa no player do app e na programação, no horário do programa\nBanner no site e no app o mês inteiro\n2 posts no feed e 4 stories por mês nas redes da Pontal\nVocê escolhe o programa (conforme o que estiver livre)\nSó 1 patrocinador por programa: sua marca fica sozinha" },
     { id: "oferta", texto: "Um desconto ou brinde especial só para quem ouve a Pontal, mostrado na aba Ofertas do app.", nome: "Oferta exclusiva", preco: "R$ 50 por mês", itens: "A oferta fica na vitrine da aba Ofertas o mês inteiro\nCom foto, o desconto e um botão direto para o seu WhatsApp\nVocê escolhe: desconto, brinde, frete grátis…\nBom para medir resultado: o cliente diz que veio pela Pontal" },
-    { id: "redes", texto: "A Pontal divulga a sua empresa no Instagram e no Facebook da rádio, para os seguidores dela.", nome: "Redes sociais da Pontal", preco: "A partir de R$ 50", itens: "3 stories no mesmo dia, com link para o seu WhatsApp: R$ 50\n1 post no feed do Instagram e do Facebook, que fica no perfil: R$ 100\n1 Reels gravado pela rádio na sua empresa, publicado em parceria com o seu perfil: R$ 200\nTodo post pago leva a marcação de publicidade, como manda a regra" }
+    { id: "redes", texto: "A Pontal divulga a sua empresa no Instagram e no Facebook da rádio, para os seguidores dela.", nome: "Redes sociais da Pontal", preco: "A partir de R$ 50", itens: "1 stories por dia, de segunda a sábado, com link para o seu WhatsApp: R$ 50 por semana\n1 post por semana no feed do Instagram e do Facebook, que fica no perfil: R$ 100\n1 Reels por semana, gravado pela rádio na sua empresa e publicado em parceria com o seu perfil: R$ 200\nTodos os posts pagos saem marcados como publicidade paga" }
   ];
   PAGES.precosAnuncio = function (g) {
     var c = card({ title: "Preços na tela Anuncie", desc: "Cada opção mostra o seu valor no app. Mude aqui e salve: vale na hora para todo mundo.", span: 12 });
@@ -1970,6 +1970,7 @@
     var aba = SECOES[secao].desenhar(grid, pedacos[1]);
     holder.appendChild(grid);
     $("pageTitle").textContent = SECOES[secao].titulo;
+    if ($("menuAtual")) $("menuAtual").textContent = SECOES[secao].titulo;
     $("pageSub").textContent = SECOES[secao].sub;
     document.title = SECOES[secao].titulo + " · Painel Pontal FM";
     Array.prototype.forEach.call(document.querySelectorAll("#nav button"), function (b) {
@@ -1981,8 +1982,18 @@
     var hash = "#" + secao + (aba ? "/" + aba : "");
     if (location.hash !== hash) history.replaceState(null, "", hash);
   }
+  // celular: o menu abre numa gaveta pelo botão "Menu" e fecha ao escolher ou tocar fora
+  var menuBtn = $("menuBtn"), menuFundo = $("menuFundo");
+  function menu(abrir) {
+    document.body.classList.toggle("menu-aberto", abrir);
+    if (menuFundo) menuFundo.hidden = !abrir;
+    if (menuBtn) { menuBtn.setAttribute("aria-expanded", abrir ? "true" : "false"); menuBtn.setAttribute("aria-label", abrir ? "Fechar o menu" : "Abrir o menu"); }
+  }
+  if (menuBtn) menuBtn.addEventListener("click", function () { menu(!document.body.classList.contains("menu-aberto")); });
+  if (menuFundo) menuFundo.addEventListener("click", function () { menu(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") menu(false); });
   Array.prototype.forEach.call(document.querySelectorAll("#nav button"), function (b) {
-    b.addEventListener("click", function () { renderPage(b.dataset.page); window.scrollTo(0, 0); });
+    b.addEventListener("click", function () { menu(false); renderPage(b.dataset.page); window.scrollTo(0, 0); });
   });
 
   renderPage((location.hash || "#inicio").slice(1));
