@@ -168,6 +168,8 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await pedir("POST", "/api/ouvintes", { id: "abc12345xyz", nome: "Ana Souza", bairro: "Shell", whatsapp: "27999991111", foto: JPG }); assert.equal(r.status, 200); assert.match(r.corpo.foto, /\/img\/[a-f0-9]{32}\.jpg$/);
   r = await pedir("POST", "/api/ouvintes", { id: "abc12345xyz", nome: "Ana Souza", bairro: "Shell", whatsapp: "27999991111" }); assert.equal(r.status, 200);
   r = await pedir("GET", "/api/ouvintes", null, cracha); assert.ok(r.corpo.ouvintes[0].foto); console.log("ok  foto do cadastro é guardada e não some ao atualizar");
+  r = await pedir("POST", "/api/ouvintes", { id: "outroaparelho1", nome: "Ana S.", bairro: "Shell", whatsapp: "27999991111" }); assert.equal(r.status, 200);
+  r = await pedir("GET", "/api/ouvintes", null, cracha); assert.equal(r.corpo.ouvintes.length, 1); assert.ok(r.corpo.ouvintes[0].foto); console.log("ok  mesma pessoa em dois aparelhos aparece uma vez só");
   r = await pedir("POST", "/api/recados", { id: "abc12345xyz", texto: "Visitem www.golpe.com" }); assert.equal(r.status, 400);
   r = await pedir("POST", "/api/recados", { id: "abc12345xyz", texto: "que porra é essa" }); assert.equal(r.status, 400); console.log("ok  recado com link ou palavrão é recusado");
   r = await pedir("POST", "/api/recados", { id: "abc12345xyz", texto: "Um alô para minha mãe!" }); assert.equal(r.status, 200); const rid = r.corpo.recado.id;

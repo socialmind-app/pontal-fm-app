@@ -1,6 +1,6 @@
 // =====================================================================
 //  Pontal FM — card de cadastro rápido (nome, bairro e WhatsApp)
-//  Aparece uma vez, logo depois que a pessoa abre o site ou o app,
+//  Aparece uma vez, logo depois que a pessoa abre o app (não no site),
 //  flutuando no meio da tela com o fundo embaçado. Assim ninguém precisa
 //  procurar "Sua conta" para se cadastrar. Os dados entram sozinhos no
 //  pedido de música, no recado e no sorteio, e vão para a lista do painel.
@@ -192,7 +192,8 @@
 
   // abre sozinho uma vez: quem já se cadastrou não vê mais; quem tocou em "Agora não" vê de novo depois de 7 dias
   function talvezAbrir() {
-    if (document.documentElement.classList.contains("modo-embed")) return;   // dentro do site, quem mostra é o site
+    if (document.documentElement.classList.contains("modo-embed")) return;   // aberto por cima do site: não mostra
+    if (!/ouvinte(\.html)?$/i.test(location.pathname)) return;                 // só no app, nunca na página inicial do site
     if (completo()) return;
     var adiado = 0; try { adiado = +localStorage.getItem(ADIADO) || 0; } catch (e) { /* ignora */ }
     if (Date.now() - adiado < 7 * 864e5) return;

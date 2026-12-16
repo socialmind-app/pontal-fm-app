@@ -3,7 +3,7 @@
   "short_name": "Pontal FM",
   "description": "Ouça a Pontal FM Linhares ao vivo. Na sua sintonia.",
   "lang": "pt-BR",
-  "start_url": "./",
+  "start_url": "ouvinte.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

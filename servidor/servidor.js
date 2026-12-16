@@ -368,7 +368,12 @@ app.post("/api/ouvintes", rota(async (req) => {
 }));
 app.get("/api/ouvintes", rota(async (req) => {
   await exigirLogin(req);
-  const r = await banco.query("SELECT nome, bairro, cidade, whatsapp, foto, criado FROM ouvintes ORDER BY criado DESC LIMIT 5000");
+  // a mesma pessoa pode se cadastrar no navegador e no app instalado: mostra só uma vez por WhatsApp
+  const r = await banco.query(
+    `SELECT nome, bairro, cidade, whatsapp, foto, criado FROM (
+       SELECT DISTINCT ON (COALESCE(NULLIF(whatsapp, ''), id)) nome, bairro, cidade, whatsapp, foto, criado, atualizado
+       FROM ouvintes ORDER BY COALESCE(NULLIF(whatsapp, ''), id), (foto IS NOT NULL) DESC, atualizado DESC
+     ) x ORDER BY criado DESC LIMIT 5000`);
   return { ouvintes: r.rows };
 }));
 
