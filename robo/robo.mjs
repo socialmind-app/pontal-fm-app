@@ -42,6 +42,25 @@ const PESADO = /(assassin|homic[ií]d|latroc[ií]n|feminic[ií]d|esfaque|chacina
 // Nunca entra, nem de Linhares: crimes sexuais, suicídio, cenas pesadas e avisos burocráticos
 const EVITAR_SEMPRE = /(estupr|abuso sexual|abusad|pedofil|pornograf|suic[ií]d|decapit|carboniz|cad[aá]ver|tortur|editais e avisos|publicidade legal|publica[çc][aã]o legal|edital de|hor[oó]scopo|resultado da (mega|lotof|quina)|bbb ?\d|fofoca)/i;
 
+// matérias que a própria Pontal publicou no painel: a mesma notícia de outro site não entra
+const API_PONTAL = "https://pontal-fm-servidor.onrender.com";
+async function materiasDaPontal() {
+  for (let i = 0; i < 2; i++) {   // o servidor grátis "dorme": dá tempo para ele acordar
+    const c = new AbortController(); const tm = setTimeout(() => c.abort(), 70000);
+    try {
+      const r = await fetch(API_PONTAL + "/api/conteudo", { signal: c.signal });
+      if (r.ok) { const j = await r.json(); return ((j && j.conteudo && j.conteudo.noticias) || []).filter((n) => n && n.titulo); }
+    } catch { /* tenta de novo */ } finally { clearTimeout(tm); }
+  }
+  console.log("✗ Matérias da Pontal: servidor não respondeu (segue sem tirar as repetidas)");
+  return [];
+}
+// data da matéria da Pontal ("16/12/2026"); sem data, vale como recente
+function dataPontal(s) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s || ""));
+  return m ? new Date(+m[3], +m[2] - 1, +m[1], 12) : new Date();
+}
+
 const MAX_TOTAL = 60, MAX_POR_FONTE = 15, MAX_RESUMO = 220;
 
 function entidades(s) {
@@ -142,6 +161,23 @@ async function noticias() {
   const VAZIAS = new Set("de da do das dos em no na nos nas para por com que um uma e o a os as ao se sua seu apos após é foi sao são es".split(" "));
   const palavras = (t) => new Set(String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter((p) => p.length > 2 && !VAZIAS.has(p)));
   const guardadas = [];
+  // mesmo assunto que uma matéria da Pontal (até 15 dias de diferença): palavras do título que
+  // não são só o nome da cidade. Ex.: "Projeto Praia Acessível retorna a Pontal do Ipiranga"
+  const COMUNS = new Set("linhares espirito santo prefeitura municipal cidade estado norte capixaba".split(" "));
+  const daPontal = (await materiasDaPontal()).map((m) => ({
+    data: dataPontal(m.data), titulo: m.titulo,
+    p: new Set([...palavras(m.titulo)].filter((x) => !COMUNS.has(x))),
+  }));
+  const repetePontal = (n) => {
+    const p = [...palavras(n.titulo)].filter((x) => !COMUNS.has(x));
+    if (!p.length) return null;
+    return daPontal.find((m) => {
+      if (Math.abs(m.data - new Date(n.data)) > 15 * 86400000) return false;
+      const iguais = p.filter((x) => m.p.has(x)).length;
+      return iguais >= 3 && iguais / Math.min(p.length, m.p.size || 1) >= 0.5;
+    });
+  };
+  let tiradas = 0;
   const parecida = (n) => {
     const p = palavras(n.titulo);
     return guardadas.some((g) => {
@@ -153,10 +189,13 @@ async function noticias() {
   const unicas = todas.sort((a, b) => b.data.localeCompare(a.data))
     .filter((n) => {
       const k = chave(n.titulo); if (vistos.has(k)) return false; vistos.add(k);
+      const igual = repetePontal(n);
+      if (igual) { tiradas++; console.log(`  – já tem matéria da Pontal: "${n.titulo}" (= "${igual.titulo}")`); return false; }
       if (parecida(n)) return false;
       guardadas.push({ data: n.data, p: palavras(n.titulo) });
       return true;
     });
+  if (daPontal.length) console.log(`✓ Matérias da Pontal: ${daPontal.length} (tirei ${tiradas} notícia(s) repetida(s) de outros sites)`);
   // Linhares tem lugar garantido (até 40); o resto completa até o total
   const daCidade = unicas.filter((n) => n.area === "regiao").slice(0, 40);
   const outras = unicas.filter((n) => n.area !== "regiao").slice(0, MAX_TOTAL);
