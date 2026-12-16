@@ -685,7 +685,8 @@
     $("raffleDesc").textContent = s.descricao;
     $("raffleMeta").textContent = "Oferecimento " + s.patrocinador + " · Sorteio dia " + s.data + (K.demo ? " · EXEMPLO" : "");
     $("sorteioQuickTxt").textContent = s.titulo;
-    var nome = perfil().nome ? " Meu nome é " + perfil().nome + (perfil().cidade ? ", de " + perfil().cidade : "") + "." : "";
+    var pr = perfil();
+    var nome = pr.nome ? " Meu nome é " + pr.nome + (pr.bairro ? ", do bairro " + pr.bairro : "") + (pr.cidade ? ", de " + pr.cidade : "") + "." : "";
     $("raffleBtn").href = whatsLink(s.palavraChave + "!" + nome);
     $("raffleBtn").onclick = function () { track("sorteio_participar"); };
   }
@@ -792,9 +793,14 @@
   });
 
   // links
-  var pedido = whatsLink(C.mensagemWhatsapp);
+  // o pedido já vai com o nome e o bairro de quem se cadastrou
+  function textoPedido() {
+    var ap = window.PontalPerfil ? window.PontalPerfil.apresentacao() : "";
+    return ap ? "Olá, Pontal FM! " + ap + " Quero pedir uma música: " : C.mensagemWhatsapp;
+  }
+  var pedido = whatsLink(textoPedido());
   $("pedidoCard").href = pedido;
-  $("pedidoCard").addEventListener("click", function () { track("pedido_musica"); });
+  $("pedidoCard").addEventListener("click", function () { this.href = whatsLink(textoPedido()); track("pedido_musica"); });
   var LINKS = {
     pedido: pedido,
     whatsapp: whatsLink("Olá, Pontal FM!"),
@@ -804,7 +810,7 @@
   };
   $$("[data-link]").forEach(function (a) {
     a.href = LINKS[a.dataset.link] || "#";
-    if (a.dataset.link === "pedido") a.addEventListener("click", function () { track("pedido_musica"); });
+    if (a.dataset.link === "pedido") a.addEventListener("click", function () { a.href = whatsLink(textoPedido()); track("pedido_musica"); });
   });
   $$("[data-anuncie]").forEach(function (a) { a.href = whatsLink("Olá! Quero anunciar minha empresa na Pontal FM."); });
   $("mailTxt").textContent = C.email;
@@ -824,20 +830,29 @@
     try { return JSON.parse(localStorage.getItem("pontal-perfil") || "{}"); } catch (e) { return {}; }
   }
   var form = $("cadastroForm");
-  (function fillForm() {
+  function fillForm() {
     var p = perfil();
     ["nome", "cidade", "bairro"].forEach(function (k) { if (p[k]) form.elements[k].value = p[k]; });
+    if (p.whatsapp) form.elements.whatsapp.value = formatPhone(p.whatsapp);
     if (p.nome) $("cadastroTitle").textContent = "Seu cadastro";
-  })();
+    desenharQuemPublica();
+  }
+  fillForm();
+  // cadastro feito pelo card que aparece ao abrir
+  window.addEventListener("pontal-perfil", function () { fillForm(); renderPrograms(); renderRaffle(); });
+  $("fotoBtn").addEventListener("click", function () {
+    if (window.PontalPerfil) window.PontalPerfil.abrir(function () { toast("Cadastro atualizado!"); });
+  });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    var p = {
+    var dados = {
       nome: form.elements.nome.value.trim(),
       cidade: form.elements.cidade.value.trim(),
       bairro: form.elements.bairro.value.trim(),
-      desde: perfil().desde || Date.now()
+      whatsapp: form.elements.whatsapp.value
     };
-    localStorage.setItem("pontal-perfil", JSON.stringify(p));
+    var p = window.PontalPerfil ? window.PontalPerfil.salvar(dados) : dados;
+    if (!window.PontalPerfil) localStorage.setItem("pontal-perfil", JSON.stringify(p));
     track("cadastro", { cidade: p.cidade });
     $("cadastroTitle").textContent = "Seu cadastro";
     toast("Cadastro salvo! Obrigado, " + p.nome.split(" ")[0] + ".");
@@ -1133,18 +1148,56 @@
     });
   }
 
+  function quandoFoi(iso) {
+    var d = new Date(iso), s = (Date.now() - d.getTime()) / 1000;
+    if (!(s >= 0)) return "";
+    if (s < 60) return "agora";
+    if (s < 3600) return "há " + Math.floor(s / 60) + " min";
+    if (s < 86400) return "há " + Math.floor(s / 3600) + " h";
+    return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0");
+  }
   function noteCard(r) {
-    var n = el("article", "note");
+    var n = el("article", "note" + (r.foto ? " note-foto" : ""));
     n.appendChild(el("p", null, r.texto));
     var f = el("footer");
+    if (r.foto) {
+      var im = el("img", "note-avatar"); im.src = r.foto; im.alt = ""; im.loading = "lazy"; im.width = 32; im.height = 32;
+      f.appendChild(im);
+    }
     f.appendChild(el("strong", null, r.nome));
-    f.appendChild(document.createTextNode((r.cidade ? " · " + r.cidade : "") + (r.data ? " · " + r.data : "")));
+    var lugar = r.bairro || r.cidade;
+    var quando = r.criado ? quandoFoi(r.criado) : r.data;
+    f.appendChild(document.createTextNode((lugar ? " · " + lugar : "") + (quando ? " · " + quando : "")));
     var t = exTag(r); if (t) f.appendChild(t);
     n.appendChild(f);
     return n;
   }
+  // recados que os ouvintes publicaram pelo app (vêm do servidor)
+  var recadosAbertos = [];
+  var API_MURAL = (window.PontalOnline && window.PontalOnline.api) || "";
+  function buscarMural() {
+    if (!API_MURAL || !window.fetch) return;
+    fetch(API_MURAL + "/api/recados", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && Array.isArray(j.recados)) { recadosAbertos = j.recados; renderWall(); } })
+      .catch(function () { /* sem internet */ });
+  }
+  function desenharQuemPublica() {
+    var P = window.PontalPerfil, p = perfil(), ok = P && P.completo();
+    var quem = $("recadoQuem"), ta = $("recadoForm").elements.texto;
+    quem.hidden = !ok; quem.innerHTML = "";
+    if (ok) {
+      var im = el("img", "note-avatar"); im.src = p.foto; im.alt = ""; quem.appendChild(im);
+      quem.appendChild(el("span", null, p.nome + (p.bairro ? " · " + p.bairro : "")));
+    }
+    $("recadoBtn").textContent = ok ? "Publicar no mural" : "Fazer cadastro para publicar";
+    $("recadoHint").textContent = ok
+      ? "Seu recado aparece no mural na hora. Seja gentil: a rádio pode tirar recados que não combinam com o mural."
+      : "Para publicar, faça seu cadastro com foto. Seu recado aparece no mural na hora, com sua foto, nome e bairro.";
+    ta.disabled = false;
+  }
   function renderWall() {
-    var list = K.recados || [];
+    var list = recadosAbertos.concat(K.recados || []);
     var home = $("wallHome"), all = $("wallAll");
     home.innerHTML = ""; all.innerHTML = "";
     list.slice(0, 2).forEach(function (r) { home.appendChild(noteCard(r)); });
@@ -1156,15 +1209,43 @@
       home.appendChild(a);
     }
   }
+  $("recadoZap").addEventListener("click", function () {
+    var pf = perfil(), txt = $("recadoForm").elements.texto.value.trim();
+    this.href = whatsLink("RECADO PARA LER NO AR\n" + (pf.nome ? "Nome: " + pf.nome + (pf.bairro ? "\nBairro: " + pf.bairro : "") + "\n\n" : "") + txt);
+    track("recado_whatsapp");
+  });
+  var publicando = false;
   $("recadoForm").onsubmit = (function (e) {
     e.preventDefault();
-    var f = e.target;
-    var msg = "RECADO PARA O MURAL\nNome: " + f.elements.nome.value.trim() + "\nCidade: " + f.elements.cidade.value.trim() + "\n\n" + f.elements.texto.value.trim();
-    window.open(whatsLink(msg), "_blank", "noopener");
-    track("recado_enviado");
-    toast("Abrindo o WhatsApp da rádio…");
-    f.elements.texto.value = "";
+    var f = e.target, P = window.PontalPerfil;
+    if (!P || !P.completo()) {
+      if (P) P.abrir(function () { desenharQuemPublica(); toast("Prontinho! Agora é só escrever e publicar."); f.elements.texto.focus(); });
+      return;
+    }
+    var txt = f.elements.texto.value.trim();
+    if (txt.length < 3) { toast("Escreva o seu recado."); f.elements.texto.focus(); return; }
+    if (publicando || !API_MURAL) return;
+    publicando = true; $("recadoBtn").disabled = true; $("recadoBtn").textContent = "Publicando…";
+    function postar() {
+      return fetch(API_MURAL + "/api/recados", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: P.idVisitante(), texto: txt }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; }); });
+    }
+    postar().then(function (res) {
+      // o servidor ainda não tinha o cadastro com foto: manda de novo e tenta outra vez
+      if (res.status === 403) return P.enviado().then(postar);
+      return res;
+    }).then(function (res) {
+      if (res.status !== 200) throw new Error((res.j && res.j.erro) || "Não deu para publicar agora.");
+      recadosAbertos.unshift(res.j.recado); renderWall();
+      f.elements.texto.value = "";
+      track("recado_publicado");
+      toast("Recado publicado no mural!");
+    }).catch(function (er) {
+      toast(er && er.message && er.message !== "Failed to fetch" ? er.message : "Sem internet agora. Tente de novo.");
+    }).then(function () { publicando = false; $("recadoBtn").disabled = false; desenharQuemPublica(); });
   });
+  buscarMural();
+  setInterval(function () { if (!document.hidden && /recados|inicio|^#?\/?$/.test(location.hash || "")) buscarMural(); }, 60000);
 
   var MESES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   function eventCard(ev) {

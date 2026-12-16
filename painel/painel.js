@@ -1567,6 +1567,95 @@
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.novo) pronto(d.novo); }).catch(function () { /* sem rede */ });
   }
 
+  // ---------- RECADOS PUBLICADOS PELOS OUVINTES ----------
+  function recadosDosOuvintes(g) {
+    var API = String(C.api || "").replace(/\/+$/, ""), cr = "";
+    try { cr = localStorage.getItem("pontal-painel-cracha") || ""; } catch (e) { /* ignora */ }
+    var c = card({ title: "Recados publicados pelos ouvintes", desc: "Aparecem no mural na hora. Você pode tirar do mural e voltar quando quiser.", span: 12 });
+    g.appendChild(c.el);
+    if (!API || !cr) { semDados(c.body, "Entre no painel para ver os recados."); return; }
+    function carregar() {
+      fetch(API + "/api/recados/todos", { headers: { Authorization: "Bearer " + cr }, cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (d) {
+          var L = d.recados || [];
+          c.body.innerHTML = "";
+          if (!L.length) { semDados(c.body, "Nenhum recado publicado ainda."); return; }
+          var list = h("div", { class: "items" });
+          L.forEach(function (r) {
+            var bt = h("button", { class: "btn btn-sm", type: "button", onclick: function () {
+              bt.disabled = true;
+              fetch(API + "/api/recados/" + r.id + "/ocultar", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cr }, body: JSON.stringify({ oculto: !r.oculto }) })
+                .then(function (x) { if (!x.ok) throw 0; toast(r.oculto ? "Recado de volta no mural." : "Recado tirado do mural."); carregar(); })
+                .catch(function () { bt.disabled = false; toast("Não deu agora. Tente de novo."); });
+            } }, [r.oculto ? "Voltar ao mural" : "Tirar do mural"]);
+            var foto = h("img", { src: r.foto || "", alt: "", class: "avatar-redondo" });
+            list.appendChild(h("div", { class: "item" + (r.oculto ? " apagado" : "") }, [foto,
+              h("div", { class: "it-main" }, [
+                h("strong", { text: r.nome + (r.bairro ? " · " + r.bairro : "") + (r.oculto ? " · fora do mural" : "") }),
+                h("small", { class: "texto-inteiro", text: r.texto + " · " + new Date(r.criado).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) })
+              ]), bt]));
+          });
+          c.body.appendChild(list);
+        })
+        .catch(function () { c.body.innerHTML = ""; semDados(c.body, "Não deu para carregar agora. Tente de novo em instantes."); });
+    }
+    c.body.appendChild(h("p", { class: "sub", text: "Carregando…" }));
+    carregar();
+  }
+
+  // ---------- OUVINTES CADASTRADOS (card do app) ----------
+  function ouvintesCadastrados(g) {
+    var API = String(C.api || "").replace(/\/+$/, ""), cr = "";
+    try { cr = localStorage.getItem("pontal-painel-cracha") || ""; } catch (e) { /* ignora */ }
+    var c = card({ title: "Ouvintes cadastrados", desc: "Quem preencheu o cadastro no app ou no site. Bom para sorteios e para falar com o ouvinte.", span: 12 });
+    g.appendChild(c.el);
+    if (!API || !cr) { semDados(c.body, "Entre no painel para ver os cadastros."); return; }
+    c.body.appendChild(h("p", { class: "sub", text: "Carregando…" }));
+    function fone(n) { var d = String(n || "").replace(/^55/, ""); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : d; }
+    fetch(API + "/api/ouvintes", { headers: { Authorization: "Bearer " + cr }, cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) {
+        var L = d.ouvintes || [];
+        c.body.innerHTML = "";
+        if (!L.length) { semDados(c.body, "Ninguém se cadastrou ainda. O cadastro aparece sozinho para quem abre o app ou o site."); return; }
+        var busca = h("input", { type: "search", placeholder: "Procurar por nome ou bairro", "aria-label": "Procurar", style: "flex:1;min-width:180px" });
+        var baixar = h("button", { class: "btn", type: "button", onclick: function () {
+          var linhas = [["Nome", "Bairro", "Cidade", "WhatsApp", "Cadastro"]].concat(L.map(function (o) {
+            return [o.nome, o.bairro || "", o.cidade || "", fone(o.whatsapp), new Date(o.criado).toLocaleDateString("pt-BR")];
+          }));
+          var csv = "﻿" + linhas.map(function (l) { return l.map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(";"); }).join("\r\n");
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+          a.download = "ouvintes-pontal-fm.csv"; document.body.appendChild(a); a.click(); a.remove();
+        } }, [icon("download"), "Baixar planilha"]);
+        c.body.appendChild(h("div", { class: "kpi-linha" }, [h("strong", { class: "k-big", text: String(L.length) }), h("span", { class: "sub", text: L.length === 1 ? " ouvinte cadastrado" : " ouvintes cadastrados" })]));
+        c.body.appendChild(h("div", { class: "form-actions", style: "justify-content:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:12px" }, [busca, baixar]));
+        var caixa = h("div");
+        c.body.appendChild(caixa);
+        function desenhar() {
+          var q = busca.value.trim().toLowerCase();
+          var V = L.filter(function (o) { return !q || (o.nome + " " + (o.bairro || "")).toLowerCase().indexOf(q) > -1; });
+          caixa.innerHTML = "";
+          caixa.appendChild(table([
+            { key: "f", label: "" }, { key: "nome", label: "Nome" }, { key: "bairro", label: "Bairro" }, { key: "w", label: "WhatsApp" }, { key: "quando", label: "Cadastro" }
+          ], V.slice(0, 500).map(function (o) {
+            var n = String(o.whatsapp || "");
+            return {
+              f: o.foto ? h("img", { src: o.foto, alt: "", class: "avatar-redondo", loading: "lazy" }) : "",
+              nome: o.nome, bairro: o.bairro || "—",
+              w: n ? h("a", { href: "https://wa.me/55" + n.replace(/^55/, ""), target: "_blank", rel: "noopener", text: fone(n) }) : "—",
+              quando: new Date(o.criado).toLocaleDateString("pt-BR")
+            };
+          })));
+          if (V.length > 500) caixa.appendChild(h("p", { class: "sub hint", text: "Mostrando 500. Baixe a planilha para ver todos." }));
+        }
+        busca.addEventListener("input", desenhar);
+        desenhar();
+      })
+      .catch(function () { c.body.innerHTML = ""; semDados(c.body, "Não deu para carregar agora. Tente de novo em instantes."); });
+  }
+
   var SECOES = {
     inicio: {
       titulo: "Início", sub: "Como a rádio está agora e atalhos para o que mais se faz",
@@ -1610,8 +1699,10 @@
               pegar("geral", gg, null, ["Ouvintes simultâneos", "Horários de maior audiência", "No site agora", "Visitantes hoje", "Páginas vistas hoje", "Plays hoje", "Visitantes do site na semana", "Páginas mais vistas hoje"]);
               pegar("audiencia", gg, ["Mapa de audiência da semana", "Locutores mais populares"]);
             } },
-          { id: "site", nome: "Site e app", ajuda: "Quem abriu o site pontalfmlinhares.com.br ou o app. Não guardamos nome nem e-mail de ninguém.",
-            desenhar: function (gg) { visitasDoSite(gg); } }
+          { id: "site", nome: "Site e app", ajuda: "Quem abriu o site pontalfmlinhares.com.br ou o app. Aqui são só números, sem nome de ninguém.",
+            desenhar: function (gg) { visitasDoSite(gg); } },
+          { id: "cadastrados", nome: "Ouvintes cadastrados", ajuda: "Nome, bairro e WhatsApp de quem se cadastrou pelo card que aparece no app.",
+            desenhar: function (gg) { ouvintesCadastrados(gg); } }
         ], aba);
       }
     },
@@ -1625,7 +1716,7 @@
           { id: "banners", nome: "Banners", ajuda: "Artes dos patrocinadores que passam no alto do app." + ajudaSalva, desenhar: function (gg) { pegar("publicidade", gg, ["Banners do app"]); } },
           { id: "ofertas", nome: "Ofertas", ajuda: "Descontos e cupons das lojas parceiras para os ouvintes." + ajudaSalva, desenhar: function (gg) { pegar("publicidade", gg, ["Ofertas exclusivas"]); } },
           { id: "eventos", nome: "Eventos", ajuda: "Shows, festas e ações da rádio." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Eventos"]); } },
-          { id: "recados", nome: "Recados", ajuda: "Recados dos ouvintes que aparecem no mural do app." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Mural de recados"]); } },
+          { id: "recados", nome: "Recados", ajuda: "Os ouvintes cadastrados publicam recados direto no app. Se algum não combinar com o mural, toque em “Tirar do mural”.", desenhar: function (gg) { recadosDosOuvintes(gg); pegar("site", gg, ["Mural de recados"]); } },
           { id: "podcasts", nome: "Podcasts", ajuda: "Programas gravados para ouvir quando quiser." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Podcasts"]); } },
           { id: "equipe", nome: "Equipe", ajuda: "Locutores e equipe da rádio, com foto." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Equipe"]); } },
           { id: "galeria", nome: "Galeria", ajuda: "Fotos da rádio e dos eventos." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Galeria"]); } },

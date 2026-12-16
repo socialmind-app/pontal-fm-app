@@ -873,3 +873,9 @@ body::before {
 .prog-list .sino .i { width: 18px; height: 18px; }
 .prog-list .sino:hover { color: var(--text); }
 .prog-list .sino.on { background: linear-gradient(135deg, var(--orange), var(--orange-2)); color: #fff; border-color: transparent; }
+
+/* mural aberto: foto de quem publicou */
+.note-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 8px; border: 2px solid var(--orange); background: var(--surface); }
+.note footer { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; }
+.recado-quem { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 14px; }
+.recado-zap { display: block; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }

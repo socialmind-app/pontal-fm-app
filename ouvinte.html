@@ -131,6 +131,7 @@
                 <span><strong>Sorteio</strong><small id="sorteioQuickTxt">Participe</small></span>
               </a>
             </section>
+            <section data-tempo></section>
           </div>
         </div>
 
@@ -216,13 +217,11 @@
         <header class="page-head"><h1>Recados</h1><p>Mande um alô para quem você gosta</p></header>
         <form class="card form" id="recadoForm">
           <p class="card-title"><svg class="i"><use href="#i-message"/></svg> Deixe seu recado</p>
-          <div class="row2">
-            <label>Seu nome<input name="nome" required maxlength="40" autocomplete="name"></label>
-            <label>Cidade<input name="cidade" maxlength="40" value="Linhares" autocomplete="address-level2"></label>
-          </div>
-          <label>Recado<textarea name="texto" required maxlength="280" placeholder="Ex.: Um alô para minha mãe que faz aniversário hoje!"></textarea></label>
-          <button class="btn btn-primary" type="submit"><svg class="i i-fill"><use href="#i-whats"/></svg> Enviar pelo WhatsApp</button>
-          <p class="hint">Seu recado vai para o WhatsApp da rádio. Os escolhidos aparecem no mural e podem ir ao ar.</p>
+          <div class="recado-quem" id="recadoQuem" hidden></div>
+          <label>Recado<textarea name="texto" maxlength="280" placeholder="Ex.: Um alô para minha mãe que faz aniversário hoje!"></textarea></label>
+          <button class="btn btn-primary" type="submit" id="recadoBtn">Publicar no mural</button>
+          <p class="hint" id="recadoHint">Para publicar, faça seu cadastro com foto. Seu recado aparece no mural na hora, com sua foto, nome e bairro.</p>
+          <a class="hint recado-zap" href="#" id="recadoZap" target="_blank" rel="noopener">Quer que leiam no ar? Mande também pelo WhatsApp da rádio.</a>
         </form>
         <div class="block-head"><h2>Mural</h2></div>
         <div class="wall wall-lg" id="wallAll"></div>
@@ -316,10 +315,12 @@
           <label>Nome<input name="nome" required maxlength="60" autocomplete="name"></label>
           <div class="row2">
             <label>Cidade<input name="cidade" required maxlength="60" autocomplete="address-level2" value="Linhares"></label>
-            <label>Bairro<input name="bairro" maxlength="60"></label>
+            <label>Bairro<input name="bairro" maxlength="60" autocomplete="address-level3"></label>
           </div>
+          <label>WhatsApp<input name="whatsapp" type="tel" inputmode="tel" maxlength="20" autocomplete="tel-national" placeholder="(27) 99999-9999"></label>
           <button class="btn btn-primary" type="submit">Salvar cadastro</button>
-          <p class="hint">Seus dados ficam só neste aparelho por enquanto.</p>
+          <button class="btn btn-ghost" type="button" id="fotoBtn">Colocar ou trocar minha foto</button>
+          <p class="hint">A Pontal FM usa seus dados só para falar com você sobre pedidos, recados e promoções.</p>
         </form>
         <div class="list-card">
           <button class="row" type="button" id="notifBtn"><svg class="i"><use href="#i-bell"/></svg><span><strong>Notificações</strong><small id="notifTxt">Avisos de promoções e programas</small></span><svg class="i chev"><use href="#i-right"/></svg></button>
@@ -434,6 +435,8 @@
 
   <script src="config.js"></script>
   <script src="visitas.js"></script>
+  <script src="cadastro.js"></script>
+  <script src="tempo.js"></script>
   <script src="conteudo.js"></script>
   <script src="conteudo-online.js"></script>
   <script src="musica.js"></script>

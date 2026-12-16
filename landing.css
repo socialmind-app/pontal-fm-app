@@ -322,3 +322,6 @@ html.com-tela .dock { display: none !important; }
 /* card "Instalar no celular": ocupa a linha inteira, em destaque */
 .tile.tile-instalar { grid-column: 1 / -1; background: linear-gradient(135deg, rgba(255, 122, 26, .18), rgba(11, 96, 222, .18)); border-color: rgba(255, 122, 26, .35); }
 .tile.tile-instalar[hidden] { display: none; }
+
+/* previsão do tempo */
+.sec-tempo { padding: 8px 0 4px; }

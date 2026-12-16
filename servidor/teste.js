@@ -138,6 +138,35 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await pedir("POST", "/api/push/enviar", { titulo: "Sorteio", msg: "No ar agora!" }, cracha); assert.equal(r.status, 200); assert.equal(r.corpo.enviados, 2);
   r = await pedir("POST", "/api/push/enviar", { titulo: "Sorteio", msg: "No ar agora!" }, cracha); assert.equal(r.status, 409); console.log("ok  painel manda aviso para todos (e não repete sem querer)");
 
+  // ----- ouvintes cadastrados -----
+  r = await pedir("POST", "/api/ouvintes", { id: "x", nome: "Ana" }); assert.equal(r.status, 400);
+  r = await pedir("POST", "/api/ouvintes", { id: "abc12345xyz", nome: "A" }); assert.equal(r.status, 400); console.log("ok  cadastro sem nome ou com código estranho é recusado");
+  r = await pedir("POST", "/api/ouvintes", { id: "abc12345xyz", nome: "Ana Souza", bairro: "Centro", whatsapp: "(27) 99999-1111" }); assert.equal(r.status, 200);
+  r = await pedir("POST", "/api/ouvintes", { id: "abc12345xyz", nome: "Ana Souza", bairro: "Shell", whatsapp: "27999991111" }); assert.equal(r.status, 200);
+  r = await pedir("GET", "/api/ouvintes"); assert.equal(r.status, 401);
+  r = await pedir("GET", "/api/ouvintes", null, cracha); assert.equal(r.corpo.ouvintes.length, 1);
+  assert.equal(r.corpo.ouvintes[0].bairro, "Shell"); assert.equal(r.corpo.ouvintes[0].whatsapp, "27999991111"); assert.equal(r.corpo.ouvintes[0].cidade, "Linhares");
+  console.log("ok  cadastro do ouvinte vai para a lista (só com senha) e atualiza sem repetir");
+
+  // ----- mural aberto -----
+  const JPG = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==";
+  r = await pedir("POST", "/api/recados", { id: "abc12345xyz", texto: "Alô Linhares!" }); assert.equal(r.status, 403); console.log("ok  sem foto não publica no mural");
+  r = await pedir("POST", "/api/ouvintes", { id: "abc12345xyz", nome: "Ana Souza", bairro: "Shell", whatsapp: "27999991111", foto: "data:image/png;base64,AAAA" }); assert.equal(r.status, 400);
+  r = await pedir("POST", "/api/ouvintes", { id: "abc12345xyz", nome: "Ana Souza", bairro: "Shell", whatsapp: "27999991111", foto: JPG }); assert.equal(r.status, 200); assert.match(r.corpo.foto, /\/img\/[a-f0-9]{32}\.jpg$/);
+  r = await pedir("POST", "/api/ouvintes", { id: "abc12345xyz", nome: "Ana Souza", bairro: "Shell", whatsapp: "27999991111" }); assert.equal(r.status, 200);
+  r = await pedir("GET", "/api/ouvintes", null, cracha); assert.ok(r.corpo.ouvintes[0].foto); console.log("ok  foto do cadastro é guardada e não some ao atualizar");
+  r = await pedir("POST", "/api/recados", { id: "abc12345xyz", texto: "Visitem www.golpe.com" }); assert.equal(r.status, 400);
+  r = await pedir("POST", "/api/recados", { id: "abc12345xyz", texto: "que porra é essa" }); assert.equal(r.status, 400); console.log("ok  recado com link ou palavrão é recusado");
+  r = await pedir("POST", "/api/recados", { id: "abc12345xyz", texto: "Um alô para minha mãe!" }); assert.equal(r.status, 200); const rid = r.corpo.recado.id;
+  r = await pedir("GET", "/api/recados"); assert.equal(r.corpo.recados.length, 1); assert.equal(r.corpo.recados[0].bairro, "Shell"); assert.ok(r.corpo.recados[0].foto); console.log("ok  recado aparece no mural com foto, nome e bairro");
+  for (let i = 0; i < 4; i++) { r = await pedir("POST", "/api/recados", { id: "abc12345xyz", texto: "Recado número " + i }); assert.equal(r.status, 200); }
+  r = await pedir("POST", "/api/recados", { id: "abc12345xyz", texto: "Mais um" }); assert.equal(r.status, 429); console.log("ok  no máximo 5 recados por dia");
+  r = await pedir("POST", "/api/recados/" + rid + "/ocultar", { oculto: true }); assert.equal(r.status, 401);
+  r = await pedir("POST", "/api/recados/" + rid + "/ocultar", { oculto: true }, cracha); assert.equal(r.status, 200);
+  r = await pedir("GET", "/api/recados"); assert.equal(r.corpo.recados.length, 4);
+  r = await pedir("GET", "/api/recados/todos", null, cracha); assert.equal(r.corpo.recados.length, 5); assert.equal(r.corpo.recados.find(x => String(x.id) === String(rid)).oculto, true);
+  console.log("ok  painel tira recado do mural sem apagar");
+
   console.log("\nTODOS OS TESTES PASSARAM");
   process.exit(0);
 })().catch(e => { console.error("FALHOU:", e); process.exit(1); });

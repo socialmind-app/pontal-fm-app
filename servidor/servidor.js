@@ -341,6 +341,81 @@ app.post("/api/push/enviar", rota(async (req) => {
 }));
 
 // ---------------------------------------------------------------------
+//  Ouvintes cadastrados (card do app)
+// ---------------------------------------------------------------------
+const texto = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
+app.post("/api/ouvintes", rota(async (req) => {
+  limitePush(req);
+  const b = req.body || {};
+  const id = String(b.id || "");
+  if (!/^[a-z0-9]{8,40}$/i.test(id)) throw new Erro(400, "Cadastro inválido.");
+  const nome = texto(b.nome, 60);
+  if (nome.length < 2) throw new Erro(400, "Escreva o nome.");
+  const whats = String(b.whatsapp || "").replace(/\D/g, "").slice(0, 15);
+  // foto de perfil: só JPG pequeno (o app já diminui antes de mandar)
+  let foto = null;
+  if (b.foto) {
+    const f = String(b.foto);
+    if (!/^data:image\/jpeg;base64,/.test(f) || f.length > 600000) throw new Erro(400, "Foto inválida. Tente outra.");
+    foto = await guardarFotos(f, enderecoPublico(req), { n: 0 });
+  }
+  await banco.query(
+    `INSERT INTO ouvintes (id, nome, bairro, cidade, whatsapp, foto) VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (id) DO UPDATE SET nome = EXCLUDED.nome, bairro = EXCLUDED.bairro, cidade = EXCLUDED.cidade, whatsapp = EXCLUDED.whatsapp,
+       foto = COALESCE(EXCLUDED.foto, ouvintes.foto), atualizado = now()`,
+    [id, nome, texto(b.bairro, 60), texto(b.cidade, 60) || "Linhares", whats, foto]);
+  return { ok: true, foto };
+}));
+app.get("/api/ouvintes", rota(async (req) => {
+  await exigirLogin(req);
+  const r = await banco.query("SELECT nome, bairro, cidade, whatsapp, foto, criado FROM ouvintes ORDER BY criado DESC LIMIT 5000");
+  return { ouvintes: r.rows };
+}));
+
+// ---------------------------------------------------------------------
+//  Mural aberto: quem tem cadastro com foto publica recado pelo app
+// ---------------------------------------------------------------------
+const PALAVRAS_PROIBIDAS = /\b(porra|caralho|buceta|puta|puto|merda|fdp|vagabund[ao]|viad[oa]|cuz[aã]o|arrombad[oa]|desgra[cç]ad[oa]|piranha|corno|otari[oa]|babaca|pau no cu|vai se foder|foda-se|fod[ae]r)\b/i;
+const TEM_LINK = /(https?:\/\/|www\.|\.(com|net|org|br|io|me|ly)\b|@\w{3,})/i;
+app.get("/api/recados", rota(async (req, res) => {
+  res.setHeader("Cache-Control", "no-cache");
+  const r = await banco.query("SELECT id, nome, bairro, foto, texto, criado FROM recados WHERE NOT oculto ORDER BY criado DESC LIMIT 60");
+  return { recados: r.rows };
+}));
+app.post("/api/recados", rota(async (req) => {
+  limitePush(req);
+  const b = req.body || {};
+  const id = String(b.id || "");
+  if (!/^[a-z0-9]{8,40}$/i.test(id)) throw new Erro(400, "Faça seu cadastro para publicar.");
+  const o = (await banco.query("SELECT nome, bairro, foto FROM ouvintes WHERE id = $1", [id])).rows[0];
+  if (!o || !o.foto) throw new Erro(403, "Faça seu cadastro com foto para publicar no mural.");
+  const t = texto(b.texto, 280).replace(/\s+/g, " ");
+  if (t.length < 3) throw new Erro(400, "Escreva o seu recado.");
+  if (TEM_LINK.test(t)) throw new Erro(400, "O recado não pode ter link nem @.");
+  if (PALAVRAS_PROIBIDAS.test(t)) throw new Erro(400, "Esse recado tem palavras que não podem ir para o mural.");
+  const n = (await banco.query("SELECT count(*)::int AS n FROM recados WHERE ouvinte = $1 AND criado > now() - interval '1 day'", [id])).rows[0].n;
+  if (n >= 5) throw new Erro(429, "Você já mandou 5 recados hoje. Volte amanhã!");
+  const r = (await banco.query(
+    "INSERT INTO recados (ouvinte, nome, bairro, foto, texto) VALUES ($1, $2, $3, $4, $5) RETURNING id, nome, bairro, foto, texto, criado",
+    [id, o.nome, o.bairro, o.foto, t])).rows[0];
+  return { ok: true, recado: r };
+}));
+app.get("/api/recados/todos", rota(async (req) => {
+  await exigirLogin(req);
+  const r = await banco.query(
+    `SELECT r.id, r.nome, r.bairro, r.foto, r.texto, r.criado, r.oculto, o.whatsapp
+     FROM recados r LEFT JOIN ouvintes o ON o.id = r.ouvinte ORDER BY r.criado DESC LIMIT 300`);
+  return { recados: r.rows };
+}));
+app.post("/api/recados/:id/ocultar", rota(async (req) => {
+  await exigirLogin(req);
+  const id = String(req.params.id);
+  if (!/^\d{1,15}$/.test(id)) throw new Erro(400, "Recado inválido.");
+  await banco.query("UPDATE recados SET oculto = $2 WHERE id = $1", [id, !!(req.body && req.body.oculto)]);
+  return { ok: true };
+}));
+
+// ---------------------------------------------------------------------
 async function iniciar() {
   await banco.preparar();
   SEGREDO = process.env.SEGREDO_SESSAO || await banco.segredo();

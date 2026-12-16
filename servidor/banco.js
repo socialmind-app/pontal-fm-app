@@ -44,7 +44,13 @@ async function preparar() {
     `CREATE TABLE IF NOT EXISTS presenca (visitante text PRIMARY KEY, visto timestamptz NOT NULL DEFAULT now())`,
     // avisos no celular: quem ativou e quais programas quer
     `CREATE TABLE IF NOT EXISTS push_inscritos (endpoint text PRIMARY KEY, dados jsonb NOT NULL, programas jsonb NOT NULL DEFAULT '[]', criado timestamptz NOT NULL DEFAULT now(), atualizado timestamptz NOT NULL DEFAULT now())`,
-    `CREATE TABLE IF NOT EXISTS push_enviados (chave text PRIMARY KEY, criado timestamptz NOT NULL DEFAULT now())`
+    `CREATE TABLE IF NOT EXISTS push_enviados (chave text PRIMARY KEY, criado timestamptz NOT NULL DEFAULT now())`,
+    // ouvintes que se cadastraram pelo card do app (nome, bairro e WhatsApp)
+    `CREATE TABLE IF NOT EXISTS ouvintes (id text PRIMARY KEY, nome text NOT NULL, bairro text, cidade text, whatsapp text, criado timestamptz NOT NULL DEFAULT now(), atualizado timestamptz NOT NULL DEFAULT now())`,
+    `ALTER TABLE ouvintes ADD COLUMN IF NOT EXISTS foto text`,
+    // mural aberto: recados que os ouvintes cadastrados publicam pelo app
+    `CREATE TABLE IF NOT EXISTS recados (id bigserial PRIMARY KEY, ouvinte text NOT NULL, nome text NOT NULL, bairro text, foto text, texto text NOT NULL, criado timestamptz NOT NULL DEFAULT now(), oculto boolean NOT NULL DEFAULT false)`,
+    `CREATE INDEX IF NOT EXISTS recados_criado ON recados (criado DESC)`
   ];
   for (const c of comandos) await query(c);
 }

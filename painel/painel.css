@@ -344,3 +344,7 @@ body:has(.nuvem-selo) .toast { bottom: 70px; }
 
 .kpi-linha { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 14px; }
 .kpi-linha .k-big { font-size: 34px; font-weight: 800; color: var(--text); }
+
+.avatar-redondo { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--line); flex: none; }
+.item.apagado { opacity: .5; }
+.item .it-main small.texto-inteiro { white-space: normal; display: block; line-height: 1.4; margin-top: 2px; }
