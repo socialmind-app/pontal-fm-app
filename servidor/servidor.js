@@ -424,6 +424,10 @@ async function iniciar() {
   const conferir = () => push.conferirProgramas().catch(e => console.error("avisos:", e.message));
   setInterval(conferir, 30000).unref();
   setTimeout(conferir, 5000).unref();
+  // notícia nova de Linhares: confere a cada 10 minutos
+  const noticias = () => push.conferirNoticias().catch(e => console.error("avisos de notícia:", e.message));
+  setInterval(noticias, 10 * 60000).unref();
+  setTimeout(noticias, 60000).unref();
   if (!ADMINS.length) console.warn("ATENÇÃO: ADMIN_EMAILS vazio — ninguém consegue entrar no painel.");
   if (!CODIGO) console.warn("ATENÇÃO: CODIGO_ACESSO vazio — não dá para criar senha.");
   app.listen(PORTA, () => console.log("Servidor da Pontal FM na porta " + PORTA + (banco.local ? " (banco local de teste)" : "")));

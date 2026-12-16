@@ -1174,7 +1174,9 @@
         qCard.body.innerHTML = "";
         qCard.body.appendChild(h("div", { class: "kpi-linha" }, [h("strong", { class: "k-big", text: String(d.inscritos) }), h("span", { class: "sub", text: d.inscritos === 1 ? " pessoa recebe os avisos" : " pessoas recebem os avisos" })]));
         if (!d.programas.length) { qCard.body.appendChild(h("p", { class: "sub", text: "Ninguém pediu aviso de programa ainda. No app, cada programa tem um sininho para isso." })); return; }
-        qCard.body.appendChild(table([{ key: "programa", label: "Programa" }, { key: "n", label: "Pediram aviso", num: true }], d.programas));
+        qCard.body.appendChild(table([{ key: "programa", label: "Programa" }, { key: "n", label: "Pediram aviso", num: true }], d.programas.map(function (p) {
+          return { programa: p.programa === "__noticias_linhares" ? "📰 Notícias de Linhares" : p.programa, n: p.n };
+        })));
       }).catch(function (e) { qCard.body.innerHTML = ""; semDados(qCard.body, e.message); });
     }
 
@@ -1518,7 +1520,7 @@
   var ALIAS = {
     geral: "inicio", ouvintes: "audiencia/radio", site: "conteudo/noticias", publicidade: "conteudo/banners",
     notificacoes: "avisos/avisos", sorteios: "avisos/sorteios", campanhas: "anunciantes/campanhas",
-    teste: "transmissao", anunciantes: "anunciantes/contratos"
+    teste: "transmissao/teste", anunciantes: "anunciantes/contratos"
   };
   // quadros que só aparecem quando têm o que mostrar
   var SOMEM_VAZIOS = ["Crescimento mensal", "Cidades dos ouvintes", "Locutores mais populares", "Desempenho dos anúncios", "Como esses números vão funcionar"];
@@ -1565,6 +1567,84 @@
     if (!API || !cr) return;
     fetch(API + "/api/estatisticas", { headers: { Authorization: "Bearer " + cr }, cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.novo) pronto(d.novo); }).catch(function () { /* sem rede */ });
+  }
+
+  // ---------- BOLETIM DE NOTÍCIAS PARA O LOCUTOR ----------
+  var BOLETIM_AREAS = [["regiao", "Linhares", 4], ["es", "Espírito Santo", 2], ["brasil", "Brasil", 2]];
+  function frasePrincipal(resumo, titulo) {
+    var r = String(resumo || "").replace(/\s+/g, " ").trim();
+    if (!r) return "";
+    var m = r.match(/^.+?[.!?](?=\s|$)/);
+    var f = m ? m[0] : "";
+    if (!f || f.length < 25 || f.length > 260) return "";
+    if (titulo && f.toLowerCase().indexOf(String(titulo).toLowerCase().slice(0, 30)) === 0) return "";
+    return f;
+  }
+  function boletim(g) {
+    var c = card({ title: "Boletim de notícias", desc: "Pronto para ler no ar. Sempre citando de onde veio a notícia.", span: 12 });
+    g.appendChild(c.el);
+    c.body.appendChild(h("p", { class: "sub", text: "Carregando as notícias…" }));
+    var marcadas = {};
+    fetch("../dados/noticias.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) {
+        var L = d.noticias || [];
+        c.body.innerHTML = "";
+        if (!L.length) { semDados(c.body, "O robô ainda não trouxe notícias. Tente de novo daqui a pouco."); return; }
+        var quando = d.atualizado ? new Date(d.atualizado).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+        if (quando) c.body.appendChild(h("p", { class: "sub hint", text: "Notícias atualizadas em " + quando + "." }));
+        var colunas = h("div", { class: "boletim" });
+        var escolha = h("div", { class: "boletim-escolha" });
+        var saida = h("textarea", { class: "boletim-texto", "aria-label": "Texto do boletim", rows: "18" });
+        function montarTexto() {
+          var agora = new Date();
+          var dia = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
+          var hora = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+          var partes = ["Boletim Pontal FM. Hoje é " + dia + "" + ", " + hora.replace(":", "h") + ".", ""];
+          BOLETIM_AREAS.forEach(function (a) {
+            var itens = L.filter(function (n) { return n.area === a[0] && marcadas[n.link]; });
+            if (!itens.length) return;
+            partes.push(a[0] === "regiao" ? "Aqui em Linhares:" : a[0] === "es" ? "No Espírito Santo:" : "No Brasil:");
+            itens.forEach(function (n) {
+              var f = frasePrincipal(n.resumo, n.titulo);
+              partes.push("• " + n.titulo.replace(/\s*[;:]\s*veja.*$/i, "") + ". " + (f ? f + " " : "") + "A informação é de " + (n.fonte || "fonte local") + ".");
+            });
+            partes.push("");
+          });
+          partes.push("Essas foram as notícias da Pontal FM. Mais notícias no app e no site pontalfmlinhares.com.br.");
+          saida.value = partes.join("\n");
+        }
+        BOLETIM_AREAS.forEach(function (a) {
+          var itens = L.filter(function (n) { return n.area === a[0]; }).slice(0, 12);
+          if (!itens.length) return;
+          escolha.appendChild(h("h3", { class: "boletim-area", text: a[1] }));
+          itens.forEach(function (n, i) {
+            if (i < a[2]) marcadas[n.link] = true;
+            var cb = h("input", { type: "checkbox" }); cb.checked = !!marcadas[n.link];
+            cb.addEventListener("change", function () { if (cb.checked) marcadas[n.link] = true; else delete marcadas[n.link]; montarTexto(); });
+            escolha.appendChild(h("label", { class: "boletim-item" }, [cb, h("span", null, [
+              h("strong", { text: n.titulo }),
+              h("small", { text: (n.fonte || "") + (n.policial ? " · Polícia" : "") + (n.data ? " · " + new Date(n.data).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "") })
+            ])]));
+          });
+        });
+        var copiar = h("button", { class: "btn btn-primary", type: "button", onclick: function () {
+          var ok = function () { toast("Boletim copiado. É só colar onde quiser."); };
+          if (navigator.clipboard) navigator.clipboard.writeText(saida.value).then(ok, function () { saida.select(); document.execCommand("copy"); ok(); });
+          else { saida.select(); document.execCommand("copy"); ok(); }
+        } }, [icon("copy"), "Copiar boletim"]);
+        var ouvir = ("speechSynthesis" in window) ? h("button", { class: "btn", type: "button", onclick: function () {
+          if (speechSynthesis.speaking) { speechSynthesis.cancel(); ouvir.lastChild.textContent = "Ouvir uma prévia"; return; }
+          var u = new SpeechSynthesisUtterance(saida.value.replace(/•/g, "")); u.lang = "pt-BR"; u.rate = 1.05;
+          u.onend = function () { ouvir.lastChild.textContent = "Ouvir uma prévia"; };
+          speechSynthesis.speak(u); ouvir.lastChild.textContent = "Parar prévia";
+        } }, [icon("play"), "Ouvir uma prévia"]) : null;
+        colunas.appendChild(escolha);
+        colunas.appendChild(h("div", { class: "boletim-saida" }, [saida, h("div", { class: "form-actions", style: "justify-content:flex-start;gap:10px" }, [copiar, ouvir])]));
+        c.body.appendChild(colunas);
+        montarTexto();
+      })
+      .catch(function () { c.body.innerHTML = ""; semDados(c.body, "Não deu para carregar as notícias agora. Tente de novo em instantes."); });
   }
 
   // ---------- RECADOS PUBLICADOS PELOS OUVINTES ----------
@@ -1677,7 +1757,7 @@
         // atalhos
         var at = card({ title: "O que você quer fazer?", span: 4 });
         [["Publicar uma notícia", "conteudo/noticias", "plus"], ["Trocar um banner", "conteudo/banners", "image"], ["Colocar uma oferta", "conteudo/ofertas", "gift"],
-          ["Mandar aviso no celular", "avisos/avisos", "send"], ["Cadastrar anunciante", "anunciantes/contratos", "briefcase"], ["Fazer um sorteio", "avisos/sorteios", "gift"]]
+          ["Mandar aviso no celular", "avisos/avisos", "send"], ["Boletim para ler no ar", "transmissao/boletim", "send"], ["Cadastrar anunciante", "anunciantes/contratos", "briefcase"], ["Fazer um sorteio", "avisos/sorteios", "gift"]]
           .forEach(function (x) {
             at.body.appendChild(h("button", { class: "atalho", type: "button", onclick: function () { renderPage(x[1]); window.scrollTo(0, 0); } }, [icon(x[2]), x[0]]));
           });
@@ -1745,8 +1825,15 @@
       }
     },
     transmissao: {
-      titulo: "Transmissão", sub: "Confere se a rádio está no ar e chegando bem aos ouvintes",
-      desenhar: function (g) { pegar("teste", g); }
+      titulo: "Transmissão", sub: "Boletim de notícias para ler no ar e teste da transmissão",
+      desenhar: function (g, aba) {
+        return abas(g, "transmissao", [
+          { id: "boletim", nome: "Boletim para ler no ar", ajuda: "Notícias do robô (atualizadas a cada 30 minutos), já no jeito de ler no microfone. Marque as que quer e copie.",
+            desenhar: function (gg) { boletim(gg); } },
+          { id: "teste", nome: "Rádio no ar", ajuda: "Confere se a rádio está no ar e chegando bem aos ouvintes.",
+            desenhar: function (gg) { pegar("teste", gg); } }
+        ], aba);
+      }
     }
   };
 

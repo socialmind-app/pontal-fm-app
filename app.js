@@ -362,6 +362,40 @@
     else if (e === "nao") toast("Este aparelho não aceita avisos por aqui.");
     else toast("Não deu para ativar agora. Confira a internet e tente de novo.");
   }
+  // "Me avise das notícias de Linhares": usa a mesma inscrição dos sininhos
+  var AVISO_NOTICIAS = "__noticias_linhares";
+  function desenharAvisoNoticias() {
+    var b = $("avisoNoticias"); if (!b) return;
+    var on = programasAvisar().indexOf(AVISO_NOTICIAS) > -1;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+    b.lastChild.textContent = on ? "Aviso de notícias de Linhares ligado" : "Me avise das notícias de Linhares";
+  }
+  if ($("avisoNoticias")) {
+    desenharAvisoNoticias();
+    $("avisoNoticias").addEventListener("click", function () {
+      var lista = programasAvisar();
+      if (lista.indexOf(AVISO_NOTICIAS) > -1) {
+        guardarProgramas(lista.filter(function (x) { return x !== AVISO_NOTICIAS; }));
+        desenharAvisoNoticias();
+        toast("Pronto, não vou mais avisar das notícias.");
+        if ("serviceWorker" in JAN.navigator) JAN.navigator.serviceWorker.ready
+          .then(function (reg) { return reg.pushManager.getSubscription(); })
+          .then(function (s) { if (s) return enviarInscricao(s); }).catch(function () { /* tenta depois */ });
+        return;
+      }
+      lista.push(AVISO_NOTICIAS); guardarProgramas(lista);
+      ativarAvisos().then(function () {
+        desenharAvisoNoticias();
+        toast("Combinado! Te aviso quando sair notícia importante de Linhares (no máximo 3 por dia).");
+        track("aviso_noticias");
+      }).catch(function (e) {
+        guardarProgramas(programasAvisar().filter(function (x) { return x !== AVISO_NOTICIAS; }));
+        desenharAvisoNoticias();
+        explicarAviso(e);
+      });
+    });
+  }
   function sinoDoPrograma(nome) {
     var on = programasAvisar().indexOf(nome) > -1;
     var b = el("button", "sino" + (on ? " on" : ""));

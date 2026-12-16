@@ -348,3 +348,16 @@ body:has(.nuvem-selo) .toast { bottom: 70px; }
 .avatar-redondo { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--line); flex: none; }
 .item.apagado { opacity: .5; }
 .item .it-main small.texto-inteiro { white-space: normal; display: block; line-height: 1.4; margin-top: 2px; }
+
+/* boletim do locutor */
+.boletim { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; align-items: start; }
+.boletim-escolha { max-height: 560px; overflow: auto; padding-right: 6px; }
+.boletim-area { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--brand); margin: 14px 0 6px; }
+.boletim-area:first-child { margin-top: 0; }
+.boletim-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.boletim-item input { margin-top: 3px; flex: none; width: 18px; height: 18px; accent-color: var(--brand); }
+.boletim-item strong { display: block; font-size: 13.5px; line-height: 1.35; }
+.boletim-item small { color: var(--text-2); font-size: 12px; }
+.boletim-texto { width: 100%; min-height: 420px; font: inherit; font-size: 15px; line-height: 1.55; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--page); color: var(--text); resize: vertical; }
+.boletim-saida { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 860px) { .boletim { grid-template-columns: 1fr; } .boletim-saida { position: static; } .boletim-texto { min-height: 300px; } }

@@ -147,7 +147,48 @@ async function conferirProgramas(quando) {
   } finally { conferindo = false; }
 }
 
+// ----- notícia nova de Linhares: avisa quem pediu (no máximo 3 por dia, das 7h às 21h, 2 h de intervalo) -----
+const AVISO_NOTICIAS = "__noticias_linhares";
+let buscarNoticias = async () => {
+  const r = await fetch("https://pontalfmlinhares.com.br/dados/noticias.json?t=" + Date.now(), { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error("notícias " + r.status);
+  return (await r.json()).noticias || [];
+};
+let conferindoNoticias = false;
+async function conferirNoticias(quando) {
+  if (conferindoNoticias) return 0;
+  conferindoNoticias = true;
+  try {
+    const agora = quando || new Date();
+    const n = agoraEmSP(agora);
+    const lista = (await buscarNoticias()).filter(x => x && x.area === "regiao" && x.link && x.titulo);
+    if (!lista.length) return 0;
+    // primeira vez: só marca o que já existe, para não mandar um monte de aviso de uma vez
+    const ini = await banco.query("INSERT INTO push_enviados (chave) VALUES ('noticia-iniciado') ON CONFLICT (chave) DO NOTHING RETURNING chave");
+    const novas = [];
+    for (const x of lista) {
+      const r = await banco.query("INSERT INTO push_enviados (chave) VALUES ($1) ON CONFLICT (chave) DO NOTHING RETURNING chave", ["noticia|" + x.link]);
+      if (r.rows.length) novas.push(x);
+    }
+    if (ini.rows.length || !novas.length) return 0;
+    if (n.min < 7 * 60 || n.min >= 21 * 60) return 0;
+    const recentes = novas.filter(x => !x.data || agora - new Date(x.data) < 6 * 36e5)
+      .sort((a, b) => String(b.data || "").localeCompare(String(a.data || "")));
+    if (!recentes.length) return 0;
+    const hoje = (await banco.query("SELECT count(*)::int AS n, max(criado) AS ultimo FROM push_enviados WHERE chave LIKE $1", ["noticia-envio|" + n.data + "|%"])).rows[0];
+    if (hoje.n >= 3 || (hoje.ultimo && agora - new Date(hoje.ultimo) < 2 * 36e5)) return 0;
+    const x = recentes[0];
+    await banco.query("INSERT INTO push_enviados (chave, criado) VALUES ($1, $2) ON CONFLICT (chave) DO NOTHING", ["noticia-envio|" + n.data + "|" + x.link, agora]);
+    const linhas = (await banco.query("SELECT endpoint, dados FROM push_inscritos WHERE programas @> $1::jsonb", [JSON.stringify([AVISO_NOTICIAS])])).rows;
+    if (!linhas.length) return 0;
+    const r = await enviarPara(linhas, { titulo: "Notícia de Linhares", corpo: x.titulo, url: "./ouvinte.html#/noticias", tag: "noticia" });
+    console.log("aviso de notícia:", x.titulo, r);
+    return r.enviados;
+  } finally { conferindoNoticias = false; }
+}
+
 module.exports = {
+  conferirNoticias, AVISO_NOTICIAS, _trocarNoticias: f => { buscarNoticias = f; },
   preparar, chavePublica, validarInscricao, limparProgramas, inscrever, sair, resumo,
   enviarParaTodos, conferirProgramas,
   _trocarEnvio: f => { enviarUm = f; }

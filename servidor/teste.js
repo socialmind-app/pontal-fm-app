@@ -138,6 +138,19 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await pedir("POST", "/api/push/enviar", { titulo: "Sorteio", msg: "No ar agora!" }, cracha); assert.equal(r.status, 200); assert.equal(r.corpo.enviados, 2);
   r = await pedir("POST", "/api/push/enviar", { titulo: "Sorteio", msg: "No ar agora!" }, cracha); assert.equal(r.status, 409); console.log("ok  painel manda aviso para todos (e não repete sem querer)");
 
+  // ----- aviso de notícia de Linhares -----
+  enviados.length = 0;
+  r = await pedir("POST", "/api/push/inscrever", { sub: sub("leitor"), programas: [srv.push.AVISO_NOTICIAS] }); assert.equal(r.status, 200);
+  let fonte = [{ area: "regiao", link: "https://x/1", titulo: "Velha 1", data: "2026-12-16T10:00:00Z" }, { area: "es", link: "https://x/2", titulo: "Do ES", data: "2026-12-16T10:00:00Z" }];
+  srv.push._trocarNoticias(async () => fonte);
+  n = await srv.push.conferirNoticias(new Date("2026-12-16T13:00:00Z")); assert.equal(n, 0); assert.equal(enviados.length, 0); console.log("ok  primeira vez só marca as notícias que já existem");
+  fonte = fonte.concat([{ area: "regiao", link: "https://x/3", titulo: "Ponte nova em Linhares", data: "2026-12-16T12:50:00Z" }, { area: "brasil", link: "https://x/4", titulo: "Do Brasil", data: "2026-12-16T12:55:00Z" }]);
+  n = await srv.push.conferirNoticias(new Date("2026-12-16T13:10:00Z")); assert.equal(n, 1); assert.equal(enviados[0].ep, "https://push.exemplo.com/leitor"); assert.equal(enviados[0].aviso.corpo, "Ponte nova em Linhares"); console.log("ok  notícia nova de Linhares vai para quem pediu");
+  fonte = fonte.concat([{ area: "regiao", link: "https://x/5", titulo: "Outra de Linhares", data: "2026-12-16T13:30:00Z" }]);
+  n = await srv.push.conferirNoticias(new Date("2026-12-16T13:40:00Z")); assert.equal(n, 0); console.log("ok  espera 2 horas entre um aviso e outro");
+  fonte = fonte.concat([{ area: "regiao", link: "https://x/6", titulo: "De madrugada", data: "2026-12-17T04:00:00Z" }]);
+  n = await srv.push.conferirNoticias(new Date("2026-12-17T04:10:00Z")); assert.equal(n, 0); console.log("ok  de noite não manda aviso");
+
   // ----- ouvintes cadastrados -----
   r = await pedir("POST", "/api/ouvintes", { id: "x", nome: "Ana" }); assert.equal(r.status, 400);
   r = await pedir("POST", "/api/ouvintes", { id: "abc12345xyz", nome: "A" }); assert.equal(r.status, 400); console.log("ok  cadastro sem nome ou com código estranho é recusado");
