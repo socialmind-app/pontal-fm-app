@@ -63,5 +63,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
+      # o GitHub às vezes ainda não "enxerga" o pacote logo depois do envio
+      # ("No artifacts named github-pages"): espera um pouco antes de publicar
+      - name: Esperar o pacote do site ficar pronto
+        run: sleep 15
       - id: deploy
         uses: actions/deploy-pages@v4
