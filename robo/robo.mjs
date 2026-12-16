@@ -13,6 +13,7 @@ const FONTES = [
   { nome: "Folha Vitória", url: "https://www.folhavitoria.com.br/feed/", area: "es" },
   { nome: "Tribuna Online", url: "https://tribunaonline.com.br/feed", area: "es" },
   { nome: "ES Hoje", url: "https://eshoje.com.br/feed/", area: "es" },
+  { nome: "Norte Notícia", url: "https://nortenoticia.com.br/feed/", area: "es" },
   { nome: "Agência Brasil", url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml", area: "brasil" },
   // Linhares: o Bing Notícias junta G1, A Gazeta, Tribuna, Folha Vitória, prefeitura e sites da cidade
   // (manda a foto e o link direto do site de cada notícia)
