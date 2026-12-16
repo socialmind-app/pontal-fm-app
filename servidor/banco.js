@@ -53,7 +53,9 @@ async function preparar() {
     `CREATE INDEX IF NOT EXISTS recados_criado ON recados (criado DESC)`,
     // comentários nas notícias do app (a pessoa pode aparecer como "Anônimo"; a rádio vê quem foi)
     `CREATE TABLE IF NOT EXISTS comentarios (id bigserial PRIMARY KEY, noticia text NOT NULL, ouvinte text NOT NULL, nome text NOT NULL, bairro text, foto text, anonimo boolean NOT NULL DEFAULT false, texto text NOT NULL, criado timestamptz NOT NULL DEFAULT now(), oculto boolean NOT NULL DEFAULT false)`,
-    `CREATE INDEX IF NOT EXISTS comentarios_noticia ON comentarios (noticia, criado DESC)`
+    `CREATE INDEX IF NOT EXISTS comentarios_noticia ON comentarios (noticia, criado DESC)`,
+    // comentário só aparece depois que a rádio aprova no painel
+    `ALTER TABLE comentarios ADD COLUMN IF NOT EXISTS aprovado boolean NOT NULL DEFAULT false`
   ];
   for (const c of comandos) await query(c);
 }

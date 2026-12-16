@@ -1147,7 +1147,7 @@
     sec.appendChild(form);
     var lista = el("div", "com-lista");
     sec.appendChild(lista);
-    var itens = [];
+    var itens = [], meus = [];   // meus: o que a pessoa mandou agora e ainda espera aprovação
 
     function desenharForm() {
       var P = window.PontalPerfil, p = perfil(), ok = P && P.completo();
@@ -1159,15 +1159,20 @@
           quem.appendChild(el("span", null, p.nome + (p.bairro ? " · " + p.bairro : "")));
         }
       }
-      btn.textContent = ok ? "Comentar" : "Fazer cadastro para comentar";
+      btn.textContent = ok ? "Enviar comentário" : "Fazer cadastro para comentar";
       dica.textContent = cb.checked
-        ? "Seu nome, foto e bairro não aparecem para ninguém. Só a rádio sabe quem comentou."
-        : "Seja respeitoso. A rádio pode tirar comentários ofensivos.";
+        ? "Seu nome, foto e bairro não aparecem para ninguém. Só a rádio sabe quem comentou. Todo comentário passa pela aprovação da rádio antes de aparecer."
+        : "Todo comentário passa pela aprovação da rádio antes de aparecer. Seja respeitoso.";
     }
     function desenharLista() {
       lista.innerHTML = "";
       tit.textContent = itens.length ? "Comentários (" + itens.length + ")" : "Comentários";
-      if (!itens.length) { lista.appendChild(el("p", "hint", "Ninguém comentou ainda. Seja o primeiro!")); return; }
+      meus.forEach(function (c) {
+        var card = noteCard(c); card.classList.add("com-aguardando");
+        card.appendChild(el("p", "com-espera", "Aguardando aprovação da rádio. Só você está vendo."));
+        lista.appendChild(card);
+      });
+      if (!itens.length && !meus.length) { lista.appendChild(el("p", "hint", "Ninguém comentou ainda. Seja o primeiro!")); return; }
       itens.forEach(function (c) { lista.appendChild(noteCard(c)); });
     }
     function buscar() {
@@ -1200,10 +1205,10 @@
         return res;
       }).then(function (res) {
         if (res.status !== 200) throw new Error((res.j && res.j.erro) || "Não deu para comentar agora.");
-        itens.unshift(res.j.comentario); desenharLista();
+        meus.unshift(res.j.comentario); desenharLista();
         ta.value = "";
-        track("comentario_publicado", { id: noticia });
-        toast("Comentário publicado!");
+        track("comentario_enviado", { id: noticia });
+        toast("Comentário enviado! Ele aparece aqui depois que a rádio aprovar.");
       }).catch(function (er) {
         toast(er && er.message && er.message !== "Failed to fetch" ? er.message : "Sem internet agora. Tente de novo.");
       }).then(function () { enviando = false; btn.disabled = false; desenharForm(); });

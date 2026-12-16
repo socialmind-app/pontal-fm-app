@@ -444,7 +444,7 @@ app.get("/api/comentarios", rota(async (req, res) => {
   const noticia = String(req.query.noticia || "");
   if (!ID_NOTICIA.test(noticia)) throw new Erro(400, "Notícia inválida.");
   const r = await banco.query(
-    "SELECT id, nome, bairro, foto, anonimo, texto, criado FROM comentarios WHERE noticia = $1 AND NOT oculto ORDER BY criado DESC LIMIT 100", [noticia]);
+    "SELECT id, nome, bairro, foto, anonimo, texto, criado FROM comentarios WHERE noticia = $1 AND aprovado AND NOT oculto ORDER BY criado DESC LIMIT 100", [noticia]);
   return { comentarios: r.rows.map(publico) };
 }));
 app.post("/api/comentarios", rota(async (req) => {
@@ -464,14 +464,24 @@ app.post("/api/comentarios", rota(async (req) => {
   const r = (await banco.query(
     "INSERT INTO comentarios (noticia, ouvinte, nome, bairro, foto, anonimo, texto) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, nome, bairro, foto, anonimo, texto, criado",
     [noticia, id, o.nome, o.bairro, o.foto, !!b.anonimo, t])).rows[0];
-  return { ok: true, comentario: publico(r) };
+  return { ok: true, comentario: publico(r), aguardando: true };
 }));
 app.get("/api/comentarios/todos", rota(async (req) => {
   await exigirLogin(req);
   const r = await banco.query(
-    `SELECT c.id, c.noticia, c.nome, c.bairro, c.foto, c.anonimo, c.texto, c.criado, c.oculto, o.whatsapp
-     FROM comentarios c LEFT JOIN ouvintes o ON o.id = c.ouvinte ORDER BY c.criado DESC LIMIT 300`);
+    `SELECT c.id, c.noticia, c.nome, c.bairro, c.foto, c.anonimo, c.texto, c.criado, c.oculto, c.aprovado, o.whatsapp
+     FROM comentarios c LEFT JOIN ouvintes o ON o.id = c.ouvinte
+     ORDER BY (NOT c.aprovado AND NOT c.oculto) DESC, c.criado DESC LIMIT 300`);
   return { comentarios: r.rows };
+}));
+// aprovar põe no ar; recusar tira (sem apagar)
+app.post("/api/comentarios/:id/aprovar", rota(async (req) => {
+  await exigirLogin(req);
+  const id = String(req.params.id);
+  if (!/^\d{1,15}$/.test(id)) throw new Erro(400, "Comentário inválido.");
+  const sim = !(req.body && req.body.aprovado === false);
+  await banco.query("UPDATE comentarios SET aprovado = $2, oculto = $3 WHERE id = $1", [id, sim, !sim]);
+  return { ok: true };
 }));
 app.post("/api/comentarios/:id/ocultar", rota(async (req) => {
   await exigirLogin(req);

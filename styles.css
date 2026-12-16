@@ -899,3 +899,5 @@ body::before {
 .comentarios .com-anonimo{display:flex;align-items:center;gap:8px;font-size:14px;margin:10px 0;cursor:pointer}
 .comentarios .com-anonimo input{width:20px;height:20px;accent-color:var(--orange);margin:0}
 .comentarios .com-lista{margin-top:16px;display:grid;gap:10px}
+.comentarios .com-aguardando{opacity:.8;border-style:dashed}
+.comentarios .com-espera{margin:8px 0 0;font-size:12px;color:var(--orange);font-weight:600}

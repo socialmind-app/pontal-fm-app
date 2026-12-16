@@ -1810,7 +1810,7 @@
   function comentariosDasNoticias(g) {
     var API = String(C.api || "").replace(/\/+$/, ""), cr = "";
     try { cr = localStorage.getItem("pontal-painel-cracha") || ""; } catch (e) { /* ignora */ }
-    var c = card({ title: "Comentários nas notícias", desc: "Aparecem na matéria na hora. Quem comenta como anônimo aparece como “Anônimo” para os outros, mas aqui você vê quem foi.", span: 12 });
+    var c = card({ title: "Comentários nas notícias", desc: "Nenhum comentário aparece no app sem você aprovar. Quem comenta como anônimo aparece como “Anônimo” para os outros, mas aqui você vê quem foi.", span: 12 });
     g.appendChild(c.el);
     if (!API || !cr) { semDados(c.body, "Entre no painel para ver os comentários."); return; }
     function tituloDa(id) {
@@ -1825,20 +1825,32 @@
           c.body.innerHTML = "";
           if (!L.length) { semDados(c.body, "Nenhum comentário ainda."); return; }
           var list = h("div", { class: "items" });
+          var pend = L.filter(function (r) { return !r.aprovado && !r.oculto; }).length;
+          c.body.appendChild(h("p", { class: "sub", text: pend ? pend + (pend > 1 ? " comentários esperando" : " comentário esperando") + " a sua aprovação." : "Nenhum comentário esperando aprovação." }));
+          function mudar(r, aprovar, msg, bts) {
+            bts.forEach(function (b) { b.disabled = true; });
+            fetch(API + "/api/comentarios/" + r.id + "/aprovar", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cr }, body: JSON.stringify({ aprovado: aprovar }) })
+              .then(function (x) { if (!x.ok) throw 0; toast(msg); carregar(); })
+              .catch(function () { bts.forEach(function (b) { b.disabled = false; }); toast("Não deu agora. Tente de novo."); });
+          }
           L.forEach(function (r) {
-            var bt = h("button", { class: "btn btn-sm", type: "button", onclick: function () {
-              bt.disabled = true;
-              fetch(API + "/api/comentarios/" + r.id + "/ocultar", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cr }, body: JSON.stringify({ oculto: !r.oculto }) })
-                .then(function (x) { if (!x.ok) throw 0; toast(r.oculto ? "Comentário de volta na notícia." : "Comentário tirado do ar."); carregar(); })
-                .catch(function () { bt.disabled = false; toast("Não deu agora. Tente de novo."); });
-            } }, [r.oculto ? "Voltar ao ar" : "Tirar do ar"]);
+            var pendente = !r.aprovado && !r.oculto, bts = [];
+            if (pendente) {
+              bts.push(h("button", { class: "btn btn-sm btn-primary", type: "button", onclick: function () { mudar(r, true, "Comentário aprovado: já aparece na notícia.", bts); } }, ["Aprovar"]));
+              bts.push(h("button", { class: "btn btn-sm", type: "button", onclick: function () { mudar(r, false, "Comentário recusado. Ele não aparece no app.", bts); } }, ["Recusar"]));
+            } else if (r.aprovado) {
+              bts.push(h("button", { class: "btn btn-sm", type: "button", onclick: function () { mudar(r, false, "Comentário tirado do ar.", bts); } }, ["Tirar do ar"]));
+            } else {
+              bts.push(h("button", { class: "btn btn-sm", type: "button", onclick: function () { mudar(r, true, "Comentário aprovado: já aparece na notícia.", bts); } }, ["Aprovar"]));
+            }
             var foto = h("img", { src: r.foto || "", alt: "", class: "avatar-redondo" });
-            var quem = r.nome + (r.bairro ? " · " + r.bairro : "") + (r.anonimo ? " · comentou como anônimo" : "") + (r.whatsapp ? " · " + r.whatsapp : "") + (r.oculto ? " · fora do ar" : "");
-            list.appendChild(h("div", { class: "item" + (r.oculto ? " apagado" : "") }, [foto,
+            var estado = pendente ? " · ESPERANDO APROVAÇÃO" : r.aprovado ? " · no ar" : " · recusado";
+            var quem = r.nome + (r.bairro ? " · " + r.bairro : "") + (r.anonimo ? " · comentou como anônimo" : "") + (r.whatsapp ? " · " + r.whatsapp : "") + estado;
+            list.appendChild(h("div", { class: "item" + (pendente ? "" : r.aprovado ? "" : " apagado") }, [foto,
               h("div", { class: "it-main" }, [
                 h("strong", { text: quem }),
                 h("small", { class: "texto-inteiro", text: "“" + r.texto + "” · em: " + tituloDa(r.noticia) + " · " + new Date(r.criado).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) })
-              ]), bt]));
+              ]), h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, bts)]));
           });
           c.body.appendChild(list);
         })

@@ -188,6 +188,10 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   r = await pedir("POST", "/api/comentarios", { id: "abc12345xyz", noticia: "n1", texto: "Muito bom ver a cidade crescendo" }); assert.equal(r.status, 200); assert.equal(r.corpo.comentario.anonimo, false);
   r = await pedir("POST", "/api/comentarios", { id: "abc12345xyz", noticia: "n1", texto: "Tomara que a obra acabe logo", anonimo: true }); assert.equal(r.status, 200); const cid = r.corpo.comentario.id;
   assert.equal(r.corpo.comentario.nome, "Anônimo"); assert.equal(r.corpo.comentario.foto, null);
+  r = await pedir("GET", "/api/comentarios?noticia=n1"); assert.equal(r.corpo.comentarios.length, 0); console.log("ok  comentário novo só aparece depois de aprovado");
+  r = await pedir("GET", "/api/comentarios/todos", null, cracha);
+  for (const c of r.corpo.comentarios) { assert.equal(c.aprovado, false); const a = await pedir("POST", "/api/comentarios/" + c.id + "/aprovar", { aprovado: true }, cracha); assert.equal(a.status, 200); }
+  r = await pedir("POST", "/api/comentarios/" + cid + "/aprovar", {}); assert.equal(r.status, 401);
   r = await pedir("GET", "/api/comentarios?noticia=n1"); assert.equal(r.corpo.comentarios.length, 2);
   const anon = r.corpo.comentarios.find(x => x.anonimo); assert.equal(anon.nome, "Anônimo"); assert.equal(anon.bairro, null); assert.equal(anon.foto, null);
   assert.ok(!JSON.stringify(r.corpo).includes("abc12345xyz"));
