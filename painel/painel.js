@@ -686,6 +686,50 @@
   };
 
   // ---------- PUBLICIDADE (edita o conteúdo do app) ----------
+  // valores que aparecem em cada opção da tela "Anuncie" do app
+  var OPCOES_ANUNCIO = [
+    { id: "banner", nome: "Banner no site e no app", preco: "R$ 150 por mês", itens: "Aparece para todos que abrem o app e o site\nCom a foto do seu produto ou da sua loja" },
+    { id: "spot", nome: "Spot em áudio", preco: "R$ 400 por mês", itens: "5 vezes por dia, de segunda a sábado\nGravação do spot com a voz da rádio: R$ 100 (uma vez só)" },
+    { id: "patrocinio", nome: "Patrocínio de programa", preco: "R$ 600 por mês", itens: "Nome no player e na programação\nChamadas ao vivo" },
+    { id: "oferta", nome: "Oferta exclusiva", preco: "R$ 100 por mês", itens: "Vitrine na aba Ofertas\nBotão direto para seu WhatsApp" },
+    { id: "redes", nome: "Redes sociais da Pontal", preco: "A partir de R$ 80", itens: "3 stories no mesmo dia: R$ 80\nPost no feed (Instagram e Facebook): R$ 150\nReels gravado pela rádio, em parceria: R$ 300" }
+  ];
+  PAGES.precosAnuncio = function (g) {
+    var c = card({ title: "Preços na tela Anuncie", desc: "Cada opção mostra o seu valor no app. Mude aqui e salve: vale na hora para todo mundo.", span: 12 });
+    g.appendChild(c.el);
+    var P = K.precosAnuncio || {};
+    var f = h("form", { class: "form" });
+    OPCOES_ANUNCIO.forEach(function (o) {
+      var preco = h("input", { name: o.id, type: "text", placeholder: o.preco });
+      preco.value = P[o.id] != null && P[o.id] !== "" ? P[o.id] : o.preco;
+      var itens = h("textarea", { name: o.id + "_itens", rows: "3", placeholder: o.itens });
+      itens.value = P[o.id + "_itens"] != null && P[o.id + "_itens"] !== "" ? P[o.id + "_itens"] : o.itens;
+      f.appendChild(h("h3", { text: o.nome, style: "margin:14px 0 6px;font-size:15px;font-weight:800" }));
+      f.appendChild(h("div", { class: "row2" }, [
+        h("label", null, ["Valor", preco]),
+        h("label", null, ["O que inclui (uma linha para cada item)", itens])
+      ]));
+    });
+    f.appendChild(h("div", { class: "form-actions" }, [
+      h("button", { class: "btn", type: "button", onclick: function () {
+        if (!confirm("Voltar todos os valores para os sugeridos?")) return;
+        delete K.precosAnuncio; if (saveConteudo()) { toast("Valores sugeridos de volta."); renderPage("anunciantes/precos"); }
+      } }, ["Voltar aos sugeridos"]),
+      h("button", { class: "btn btn-primary", type: "submit" }, [icon("check"), "Salvar preços"])
+    ]));
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = formData(f), novo = {};
+      OPCOES_ANUNCIO.forEach(function (o) { novo[o.id] = (v[o.id] || "").trim(); novo[o.id + "_itens"] = (v[o.id + "_itens"] || "").trim(); });
+      var antes = K.precosAnuncio;
+      K.precosAnuncio = novo;
+      if (!saveConteudo()) { K.precosAnuncio = antes; return; }
+      toast("Preços salvos. Já aparecem no app.");
+    });
+    c.body.appendChild(f);
+    c.body.appendChild(h("p", { class: "sub hint", text: "Dica: deixe o valor vazio para não mostrar preço naquela opção (o botão continua chamando no WhatsApp)." }));
+  };
+
   PAGES.publicidade = function (g) {
     var bar = h("section", { class: "card span-12" }, [
       h("div", { class: "card-head" }, [
@@ -1884,6 +1928,7 @@
       desenhar: function (g, aba) {
         return abas(g, "anunciantes", [
           { id: "contratos", nome: "Contratos e pagamentos", ajuda: "Cadastre cada anunciante e marque quando pagar.", desenhar: function (gg) { pegar("anunciantes", gg); } },
+          { id: "precos", nome: "Preços no app", ajuda: "Os valores que aparecem para as empresas na tela Anuncie do app.", desenhar: function (gg) { PAGES.precosAnuncio(gg); } },
           { id: "patrocinios", nome: "Patrocínio de programas", desenhar: function (gg) { pegar("publicidade", gg, ["Patrocínio de programas"]); } },
           { id: "audio", nome: "Anúncios em áudio", desenhar: function (gg) { pegar("publicidade", gg, ["Publicidade em áudio"]); } },
           { id: "campanhas", nome: "Campanhas", desenhar: function (gg) { pegar("campanhas", gg); } }

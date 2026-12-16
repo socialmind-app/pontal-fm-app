@@ -1354,12 +1354,23 @@
     track("contato", { via: via, assunto: assunto });
   });
 
+  // cada opção da tela Anuncie tem o seu valor; a rádio troca os valores no painel (Anunciantes → Preços no app)
   var PLANOS = [
-    { icone: "image", titulo: "Banner no site e no app", texto: "Sua marca no carrossel da tela inicial, com link para seu WhatsApp ou site.", itens: ["Aparece para todos que abrem o app e o site", "Com a foto do seu produto ou da sua loja"] },
-    { icone: "volume", titulo: "Spot em áudio", texto: "Seu comercial toca na rádio e antes do ao vivo no app.", itens: ["Gravação do spot com a voz da rádio", "Inserções ao longo da programação"] },
-    { icone: "mic", titulo: "Patrocínio de programa", texto: "“Oferecimento” do seu programa favorito, citado pelo locutor.", itens: ["Nome no player e na programação", "Chamadas ao vivo"] },
-    { icone: "tag", titulo: "Oferta exclusiva", texto: "Cupom de desconto só para quem ouve a Pontal.", itens: ["Vitrine na aba Ofertas", "Botão direto para seu WhatsApp"] }
+    { id: "banner", icone: "image", titulo: "Banner no site e no app", preco: "R$ 150 por mês", texto: "Sua marca no carrossel da tela inicial, com link para seu WhatsApp ou site.", itens: ["Aparece para todos que abrem o app e o site", "Com a foto do seu produto ou da sua loja"] },
+    { id: "spot", icone: "volume", titulo: "Spot em áudio", preco: "R$ 400 por mês", texto: "Seu comercial toca na rádio e antes do ao vivo no app.", itens: ["5 vezes por dia, de segunda a sábado", "Gravação do spot com a voz da rádio: R$ 100 (uma vez só)"] },
+    { id: "patrocinio", icone: "mic", titulo: "Patrocínio de programa", preco: "R$ 600 por mês", texto: "“Oferecimento” do seu programa favorito, citado pelo locutor.", itens: ["Nome no player e na programação", "Chamadas ao vivo"] },
+    { id: "oferta", icone: "tag", titulo: "Oferta exclusiva", preco: "R$ 100 por mês", texto: "Cupom de desconto só para quem ouve a Pontal.", itens: ["Vitrine na aba Ofertas", "Botão direto para seu WhatsApp"] },
+    { id: "redes", icone: "insta", titulo: "Redes sociais da Pontal", preco: "A partir de R$ 80", texto: "Sua empresa no Instagram e no Facebook da rádio.", itens: ["3 stories no mesmo dia: R$ 80", "Post no feed (Instagram e Facebook): R$ 150", "Reels gravado pela rádio, em parceria: R$ 300"] }
   ];
+  function precoDo(p) {
+    var v = K.precosAnuncio && K.precosAnuncio[p.id];
+    return v != null && String(v).trim() !== "" ? String(v).trim() : p.preco;
+  }
+  function itensDo(p) {
+    var v = K.precosAnuncio && K.precosAnuncio[p.id + "_itens"];
+    if (v != null && String(v).trim() !== "") return String(v).split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+    return p.itens;
+  }
   function renderPlans() {
     var box = $("plans"); box.innerHTML = "";
     PLANOS.forEach(function (p) {
@@ -1367,12 +1378,14 @@
       var ic = el("div", "p-icon"); ic.appendChild(icon(p.icone));
       c.appendChild(ic);
       c.appendChild(el("h3", null, p.titulo));
+      var preco = precoDo(p);
+      if (preco) c.appendChild(el("p", "plan-preco", preco));
       c.appendChild(el("p", null, p.texto));
-      var ul = el("ul"); p.itens.forEach(function (i) { ul.appendChild(el("li", null, i)); });
+      var ul = el("ul"); itensDo(p).forEach(function (i) { ul.appendChild(el("li", null, i)); });
       c.appendChild(ul);
       // cada tipo tem seu botão: a mensagem já chega dizendo o que a empresa quer
       var go = el("a", "btn btn-ghost plan-cta");
-      go.href = whatsLink("Olá, Pontal FM! Quero anunciar minha empresa com: " + p.titulo + ". Pode me passar os valores?");
+      go.href = whatsLink("Olá, Pontal FM! Quero anunciar minha empresa com: " + p.titulo + (preco ? " (" + preco + ")" : "") + ". Como faço?");
       go.target = "_blank"; go.rel = "noopener";
       go.appendChild(icon("whats"));
       go.appendChild(document.createTextNode("Quero esse"));
@@ -1429,7 +1442,7 @@
   window.PontalOnline.acompanhar(function (novo) {
     K = novo;
     renderNews(); renderPodcasts(); renderGallery(); renderWall(); renderEvents();
-    renderTeam(); renderAbout(); renderBanners(); renderOffers(); renderRaffle();
+    renderTeam(); renderAbout(); renderBanners(); renderOffers(); renderRaffle(); renderPlans();
     var p = (location.hash.replace(/^#\/?/, "") || "").split("/");
     if (p[0] === "noticia") renderArticle(p[1]);
   });

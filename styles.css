@@ -889,3 +889,4 @@ body::before {
 /* fonte da notícia escrita pela Pontal */
 .art-fonte{margin:18px 0 4px;font-size:13px;opacity:.75}
 .art-fonte a{color:inherit;text-decoration:underline}
+.plan .plan-preco { font-size: 20px; font-weight: 800; color: var(--orange); margin: -2px 0 2px; }
