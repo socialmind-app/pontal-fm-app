@@ -688,11 +688,11 @@
   // ---------- PUBLICIDADE (edita o conteúdo do app) ----------
   // valores que aparecem em cada opção da tela "Anuncie" do app
   var OPCOES_ANUNCIO = [
-    { id: "banner", nome: "Banner no site e no app", preco: "R$ 80 por mês", itens: "Aparece para todos que abrem o app e o site\nCom a foto do seu produto ou da sua loja" },
-    { id: "spot", nome: "Spot em áudio", preco: "R$ 400 por mês", itens: "5 vezes por dia, de segunda a sábado\nGravação do spot com a voz da rádio: R$ 100 (uma vez só)" },
-    { id: "patrocinio", nome: "Patrocínio de programa", preco: "R$ 600 por mês", itens: "Nome no player e na programação\nChamadas ao vivo" },
-    { id: "oferta", nome: "Oferta exclusiva", preco: "R$ 50 por mês", itens: "Vitrine na aba Ofertas\nBotão direto para seu WhatsApp" },
-    { id: "redes", nome: "Redes sociais da Pontal", preco: "A partir de R$ 50", itens: "3 stories no mesmo dia: R$ 50\nPost no feed (Instagram e Facebook): R$ 100\nReels gravado pela rádio, em parceria: R$ 200" }
+    { id: "banner", texto: "Uma imagem da sua empresa que passa no carrossel da tela inicial do app e do site da Pontal. Quem toca no banner vai direto para o seu WhatsApp, Instagram ou site.", nome: "Banner no site e no app", preco: "R$ 80 por mês", itens: "Fica no ar o mês inteiro, 24 horas por dia\nAparece para quem ouve a rádio pelo celular e pelo computador\nVocê manda a foto ou a arte; se não tiver, a rádio ajuda a montar\nPode trocar a imagem 1 vez por mês (uma promoção nova, por exemplo)" },
+    { id: "spot", texto: "Um comercial em áudio de até 30 segundos falando da sua empresa, que toca no meio da programação da rádio.", nome: "Spot em áudio", preco: "R$ 400 por mês", itens: "Toca 5 vezes por dia, de segunda a sábado, em horários diferentes\nQuem ouve no rádio, no app e no site escuta\nA rádio grava com a voz dos locutores: R$ 100, uma vez só (se já tiver o áudio pronto, não paga)\nPode trocar o texto do comercial 1 vez por mês" },
+    { id: "patrocinio", texto: "Sua empresa vira a patrocinadora de um programa da Pontal. O locutor fala: “Este programa tem o oferecimento de…” com o nome da sua empresa.", nome: "Patrocínio de programa", preco: "R$ 600 por mês", itens: "Nome citado ao vivo pelo locutor na abertura e no encerramento\nNome da empresa no player do app e na programação, no horário do programa\nVocê escolhe o programa (conforme o que estiver livre)\nSó 1 patrocinador por programa: sua marca fica sozinha" },
+    { id: "oferta", texto: "Um desconto ou brinde especial só para quem ouve a Pontal, mostrado na aba Ofertas do app.", nome: "Oferta exclusiva", preco: "R$ 50 por mês", itens: "A oferta fica na vitrine da aba Ofertas o mês inteiro\nCom foto, o desconto e um botão direto para o seu WhatsApp\nVocê escolhe: desconto, brinde, frete grátis…\nBom para medir resultado: o cliente diz que veio pela Pontal" },
+    { id: "redes", texto: "A Pontal divulga a sua empresa no Instagram e no Facebook da rádio, para os seguidores dela.", nome: "Redes sociais da Pontal", preco: "A partir de R$ 50", itens: "3 stories no mesmo dia, com link para o seu WhatsApp: R$ 50\n1 post no feed do Instagram e do Facebook, que fica no perfil: R$ 100\n1 Reels gravado pela rádio na sua empresa, publicado em parceria com o seu perfil: R$ 200\nTodo post pago leva a marcação de publicidade, como manda a regra" }
   ];
   PAGES.precosAnuncio = function (g) {
     var c = card({ title: "Preços na tela Anuncie", desc: "Cada opção mostra o seu valor no app. Mude aqui e salve: vale na hora para todo mundo.", span: 12 });
@@ -702,13 +702,16 @@
     OPCOES_ANUNCIO.forEach(function (o) {
       var preco = h("input", { name: o.id, type: "text", placeholder: o.preco });
       preco.value = P[o.id] != null && P[o.id] !== "" ? P[o.id] : o.preco;
-      var itens = h("textarea", { name: o.id + "_itens", rows: "3", placeholder: o.itens });
+      var itens = h("textarea", { name: o.id + "_itens", rows: "5", placeholder: o.itens });
+      var texto = h("textarea", { name: o.id + "_texto", rows: "3", placeholder: o.texto });
+      texto.value = P[o.id + "_texto"] != null && P[o.id + "_texto"] !== "" ? P[o.id + "_texto"] : o.texto;
       itens.value = P[o.id + "_itens"] != null && P[o.id + "_itens"] !== "" ? P[o.id + "_itens"] : o.itens;
       f.appendChild(h("h3", { text: o.nome, style: "margin:14px 0 6px;font-size:15px;font-weight:800" }));
       f.appendChild(h("div", { class: "row2" }, [
         h("label", null, ["Valor", preco]),
-        h("label", null, ["O que inclui (uma linha para cada item)", itens])
+        h("label", null, ["Explicação (o que é)", texto])
       ]));
+      f.appendChild(h("label", null, ["Como funciona (uma linha para cada item)", itens]));
     });
     f.appendChild(h("div", { class: "form-actions" }, [
       h("button", { class: "btn", type: "button", onclick: function () {
@@ -720,7 +723,7 @@
     f.addEventListener("submit", function (e) {
       e.preventDefault();
       var v = formData(f), novo = {};
-      OPCOES_ANUNCIO.forEach(function (o) { novo[o.id] = (v[o.id] || "").trim(); novo[o.id + "_itens"] = (v[o.id + "_itens"] || "").trim(); });
+      OPCOES_ANUNCIO.forEach(function (o) { novo[o.id] = (v[o.id] || "").trim(); novo[o.id + "_itens"] = (v[o.id + "_itens"] || "").trim(); novo[o.id + "_texto"] = (v[o.id + "_texto"] || "").trim(); });
       var antes = K.precosAnuncio;
       K.precosAnuncio = novo;
       if (!saveConteudo()) { K.precosAnuncio = antes; return; }

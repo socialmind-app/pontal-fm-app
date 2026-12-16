@@ -1356,11 +1356,11 @@
 
   // cada opção da tela Anuncie tem o seu valor; a rádio troca os valores no painel (Anunciantes → Preços no app)
   var PLANOS = [
-    { id: "banner", icone: "image", titulo: "Banner no site e no app", preco: "R$ 80 por mês", texto: "Sua marca no carrossel da tela inicial, com link para seu WhatsApp ou site.", itens: ["Aparece para todos que abrem o app e o site", "Com a foto do seu produto ou da sua loja"] },
-    { id: "spot", icone: "volume", titulo: "Spot em áudio", preco: "R$ 400 por mês", texto: "Seu comercial toca na rádio e antes do ao vivo no app.", itens: ["5 vezes por dia, de segunda a sábado", "Gravação do spot com a voz da rádio: R$ 100 (uma vez só)"] },
-    { id: "patrocinio", icone: "mic", titulo: "Patrocínio de programa", preco: "R$ 600 por mês", texto: "“Oferecimento” do seu programa favorito, citado pelo locutor.", itens: ["Nome no player e na programação", "Chamadas ao vivo"] },
-    { id: "oferta", icone: "tag", titulo: "Oferta exclusiva", preco: "R$ 50 por mês", texto: "Cupom de desconto só para quem ouve a Pontal.", itens: ["Vitrine na aba Ofertas", "Botão direto para seu WhatsApp"] },
-    { id: "redes", icone: "insta", titulo: "Redes sociais da Pontal", preco: "A partir de R$ 50", texto: "Sua empresa no Instagram e no Facebook da rádio.", itens: ["3 stories no mesmo dia: R$ 50", "Post no feed (Instagram e Facebook): R$ 100", "Reels gravado pela rádio, em parceria: R$ 200"] }
+    { id: "banner", icone: "image", titulo: "Banner no site e no app", preco: "R$ 80 por mês", texto: "Uma imagem da sua empresa que passa no carrossel da tela inicial do app e do site da Pontal. Quem toca no banner vai direto para o seu WhatsApp, Instagram ou site.", itens: ["Fica no ar o mês inteiro, 24 horas por dia", "Aparece para quem ouve a rádio pelo celular e pelo computador", "Você manda a foto ou a arte; se não tiver, a rádio ajuda a montar", "Pode trocar a imagem 1 vez por mês (uma promoção nova, por exemplo)"] },
+    { id: "spot", icone: "volume", titulo: "Spot em áudio", preco: "R$ 400 por mês", texto: "Um comercial em áudio de até 30 segundos falando da sua empresa, que toca no meio da programação da rádio.", itens: ["Toca 5 vezes por dia, de segunda a sábado, em horários diferentes", "Quem ouve no rádio, no app e no site escuta", "A rádio grava com a voz dos locutores: R$ 100, uma vez só (se já tiver o áudio pronto, não paga)", "Pode trocar o texto do comercial 1 vez por mês"] },
+    { id: "patrocinio", icone: "mic", titulo: "Patrocínio de programa", preco: "R$ 600 por mês", texto: "Sua empresa vira a patrocinadora de um programa da Pontal. O locutor fala: “Este programa tem o oferecimento de…” com o nome da sua empresa.", itens: ["Nome citado ao vivo pelo locutor na abertura e no encerramento", "Nome da empresa no player do app e na programação, no horário do programa", "Você escolhe o programa (conforme o que estiver livre)", "Só 1 patrocinador por programa: sua marca fica sozinha"] },
+    { id: "oferta", icone: "tag", titulo: "Oferta exclusiva", preco: "R$ 50 por mês", texto: "Um desconto ou brinde especial só para quem ouve a Pontal, mostrado na aba Ofertas do app.", itens: ["A oferta fica na vitrine da aba Ofertas o mês inteiro", "Com foto, o desconto e um botão direto para o seu WhatsApp", "Você escolhe: desconto, brinde, frete grátis…", "Bom para medir resultado: o cliente diz que veio pela Pontal"] },
+    { id: "redes", icone: "insta", titulo: "Redes sociais da Pontal", preco: "A partir de R$ 50", texto: "A Pontal divulga a sua empresa no Instagram e no Facebook da rádio, para os seguidores dela.", itens: ["3 stories no mesmo dia, com link para o seu WhatsApp: R$ 50", "1 post no feed do Instagram e do Facebook, que fica no perfil: R$ 100", "1 Reels gravado pela rádio na sua empresa, publicado em parceria com o seu perfil: R$ 200", "Todo post pago leva a marcação de publicidade, como manda a regra"] }
   ];
   function precoDo(p) {
     var v = K.precosAnuncio && K.precosAnuncio[p.id];
@@ -1380,7 +1380,9 @@
       c.appendChild(el("h3", null, p.titulo));
       var preco = precoDo(p);
       if (preco) c.appendChild(el("p", "plan-preco", preco));
-      c.appendChild(el("p", null, p.texto));
+      var tx = K.precosAnuncio && K.precosAnuncio[p.id + "_texto"];
+      c.appendChild(el("p", null, tx && String(tx).trim() ? String(tx).trim() : p.texto));
+      if (itensDo(p).length) c.appendChild(el("p", "plan-como", "Como funciona:"));
       var ul = el("ul"); itensDo(p).forEach(function (i) { ul.appendChild(el("li", null, i)); });
       c.appendChild(ul);
       // cada tipo tem seu botão: a mensagem já chega dizendo o que a empresa quer
