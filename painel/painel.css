@@ -180,12 +180,12 @@ tr:last-child td { border-bottom: 0; }
 .form { display: grid; gap: 12px; }
 .form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); }
-.form input, .form select, .form textarea {
+.form input, .form select, .form textarea, .ge-row input {
   background: var(--page); border: 1px solid var(--line); border-radius: 10px;
   padding: 10px 12px; color: var(--text); font-size: 14px;
 }
 .form textarea { min-height: 80px; resize: vertical; }
-.form input:focus, .form select:focus, .form textarea:focus { outline: 2px solid var(--series-1); border-color: transparent; }
+.form input:focus, .form select:focus, .form textarea:focus, .ge-row input:focus { outline: 2px solid var(--series-1); border-color: transparent; }
 .form-actions { display: flex; gap: 8px; justify-content: flex-end; }
 
 /* itens de lista */
@@ -326,3 +326,18 @@ body:has(.nuvem-selo) .toast { bottom: 70px; }
 .kpi .k-value.k-texto { font-size: 20px; line-height: 1.25; }
 /* etiquetas técnicas (AO VIVO, REAL...) não aparecem mais */
 .card-tools > .tag-real, .card-tools > .tag-demo, .card-tools > .tag-man, .k-label > .tag-real, .k-label > .tag-demo, .k-label > .tag-man { display: none; }
+
+/* ---------- editar itens ---------- */
+.item.editando { display: block; background: rgba(255,122,26,.06); border: 1px solid rgba(255,122,26,.35); border-radius: 12px; padding: 14px; margin: 8px 0; }
+.ordem { display: inline-flex; gap: 4px; }
+.ordem .btn[disabled] { opacity: .3; cursor: default; }
+.grade-edit { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
+.ge-row { display: grid; grid-template-columns: 90px 90px 1fr 40px; gap: 8px; align-items: center; }
+.ge-row input { width: 100%; }
+.ge-head span { color: var(--text-2); font-size: 12px; font-weight: 700; }
+.abas-dia { margin-bottom: 4px; }
+@media (max-width: 640px) {
+  .item { flex-wrap: wrap; }
+  .item .it-main { flex-basis: calc(100% - 70px); }
+  .ge-row { grid-template-columns: 70px 70px 1fr 36px; }
+}

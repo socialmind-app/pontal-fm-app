@@ -14,13 +14,20 @@
   var CHAVE = "pontal-conteudo-online";
 
   function base() { return window.RADIO_CONTEUDO || {}; }
+  // a programação editada no painel vale no lugar da que está no config.js
+  function aplicar(c) {
+    var p = c && c.programacao;
+    if (p && Array.isArray(p.todos) && p.todos.length) C.programacao = p;
+    return c;
+  }
   function guardado() {
     try {
       var x = JSON.parse(localStorage.getItem(CHAVE) || "null");
       return x && x.conteudo && Array.isArray(x.conteudo.banners) ? x : null;
     } catch (e) { return null; }
   }
-  function inicial() {
+  function inicial() { return aplicar(inicial0()); }
+  function inicial0() {
     if (API) {
       var g = guardado();
       return g ? Object.assign({}, base(), g.conteudo) : base();
@@ -45,7 +52,7 @@
         var antes = guardado();
         if (antes && JSON.stringify(antes.conteudo) === JSON.stringify(j.conteudo)) return;
         try { localStorage.setItem(CHAVE, JSON.stringify({ conteudo: j.conteudo, atualizado: j.atualizado })); } catch (e) { /* cheio */ }
-        quandoMudar(Object.assign({}, base(), j.conteudo));
+        quandoMudar(aplicar(Object.assign({}, base(), j.conteudo)));
       })
       .catch(function () { /* sem internet ou servidor acordando: fica a versão guardada */ })
       .then(function () { clearTimeout(t); buscando = false; });

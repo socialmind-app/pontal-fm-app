@@ -5,6 +5,7 @@
   var NUVEM = !!(window.PontalNuvem && window.PontalNuvem.ligada);   // salva direto no servidor
   var ORIGINAL = JSON.parse(JSON.stringify(window.RADIO_CONTEUDO));
   var K = loadConteudo();
+  if (K && K.programacao && Array.isArray(K.programacao.todos)) C.programacao = K.programacao;
 
   // ===================================================================
   //  UTILITÁRIOS
@@ -636,7 +637,8 @@
         var del = h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Remover " + a.empresa, onclick: function () {
           if (!confirm("Remover " + a.empresa + "?")) return; A.splice(i, 1); salvarAnunciantes(A); renderPage("anunciantes");
         } }, [icon("trash")]);
-        return { empresa: a.empresa, plano: a.plano, contato: a.contato || "—", valor: +a.valor || 0, venc: a.venc || "—", st: h("span", { class: "row-status" }, [statusBadge(sel.value), sel]), x: del };
+        var ed = botaoEditar(function () { editarAnunciante(i); });
+        return { empresa: a.empresa, plano: a.plano, contato: a.contato || "—", valor: +a.valor || 0, venc: a.venc || "—", st: h("span", { class: "row-status" }, [statusBadge(sel.value), sel]), x: h("span", { class: "ordem" }, [ed, del]) };
       })));
       tc.body.appendChild(h("div", { class: "form-actions", style: "margin-top:12px" }, [h("button", { class: "btn", type: "button", onclick: function () {
         if (!confirm("Começar um novo mês? Todos voltam para “Pendente”.")) return;
@@ -655,9 +657,23 @@
       h("div", { class: "row2" }, [field("Valor por mês (R$)", "valor", "", "number", "500"), field("Vence todo dia", "venc", "10", "number")]),
       h("div", { class: "form-actions" }, [h("button", { class: "btn btn-primary", type: "submit" }, [icon("plus"), "Adicionar anunciante"])])
     ]);
+    var editando = -1;
+    var botaoForm = f.querySelector("button[type=submit]");
+    function editarAnunciante(i) {
+      var a = A[i]; editando = i;
+      ["empresa", "plano", "contato", "valor", "venc"].forEach(function (k) { if (f.elements[k]) f.elements[k].value = a[k] == null ? "" : a[k]; });
+      fc.el.querySelector(".card-head h2").textContent = "Editar " + a.empresa;
+      botaoForm.lastChild.textContent = "Salvar alterações";
+      fc.el.scrollIntoView({ behavior: "smooth", block: "start" });
+      f.elements.empresa.focus();
+    }
     f.addEventListener("submit", function (e) {
       e.preventDefault(); var v = formData(f);
       if (!v.empresa || !v.valor) { toast("Preencha a empresa e o valor."); return; }
+      if (editando >= 0) {
+        Object.assign(A[editando], { empresa: v.empresa, plano: v.plano, contato: v.contato, valor: +v.valor, venc: v.venc });
+        salvarAnunciantes(A); renderPage("anunciantes"); toast("Alterações salvas."); return;
+      }
       A.push({ empresa: v.empresa, plano: v.plano, contato: v.contato, valor: +v.valor, venc: v.venc, status: "pendente" });
       salvarAnunciantes(A); renderPage("anunciantes"); toast("Anunciante adicionado.");
     });
@@ -688,12 +704,30 @@
       bCard.body.innerHTML = "";
       var list = h("div", { class: "items" });
       K.banners.forEach(function (b, i) {
-        var sw = thumbEdit(b, TAM_BANNER, drawBanners, b.arte ? "arte" : "imagem"); if (!b.imagem && !b.arte) sw.style.background = "linear-gradient(135deg," + b.cores[0] + "," + b.cores[1] + ")";
-        list.appendChild(h("div", { class: "item" }, [sw,
-          h("div", { class: "it-main" }, [h("strong", { text: b.titulo }), h("small", { text: b.anunciante + " · " + b.texto })]),
+        var campo = b.arte ? "arte" : "imagem";
+        var sw = thumbEdit(b, TAM_BANNER, drawBanners, campo); if (!b.imagem && !b.arte) sw.style.background = "linear-gradient(135deg," + b.cores[0] + "," + b.cores[1] + ")";
+        var linha = h("div", { class: "item" });
+        [sw,
+          h("div", { class: "it-main" }, [h("strong", { text: b.titulo }), h("small", { text: b.anunciante + " · " + (b.link ? "com link" : "sem link") })]),
           toggle(b.ativo, "Banner ativo", function (v) { b.ativo = v; saveConteudo(); }),
-          h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Remover banner", onclick: function () { K.banners.splice(i, 1); saveConteudo(); drawBanners(); } }, [icon("trash")])
-        ]));
+          botoesOrdem(K.banners, i, drawBanners),
+          botaoEditar(function () {
+            abrirEdicao(linha, {
+              campos: CAMPOS_BANNER, cancelar: drawBanners,
+              valores: { anunciante: b.anunciante, titulo: b.titulo, texto: b.texto, botao: b.botao, link: b.link, c1: (b.cores || [])[0] || "#ff7a1a", c2: (b.cores || [])[1] || "#0b60de" },
+              imagem: { valor: b[campo], tam: TAM_BANNER, rotulo: b.arte ? "Arte do patrocinador (aparece inteira, sem texto por cima)" : "Imagem do banner (opcional: sem imagem, usa as cores)" },
+              aoSalvar: function (v, img) {
+                if (!salvarOuDesfazer(b, function () {
+                  b.anunciante = v.anunciante || "Pontal FM"; b.titulo = v.titulo; b.texto = v.texto; b.botao = v.botao || "Saiba mais"; b.link = v.link; b.cores = [v.c1, v.c2];
+                  if (img) b[campo] = img; else if (campo === "arte") delete b.arte; else b.imagem = "";
+                })) return false;
+                drawBanners();
+              }
+            });
+          }),
+          h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Remover banner", onclick: function () { if (!confirm("Remover o banner “" + b.titulo + "”?")) return; K.banners.splice(i, 1); saveConteudo(); drawBanners(); } }, [icon("trash")])
+        ].forEach(function (x) { linha.appendChild(x); });
+        list.appendChild(linha);
       });
       bCard.body.appendChild(list);
       bCard.body.appendChild(h("p", { class: "sub hint", text: "Toque na miniatura de um banner para trocar a imagem dele." }));
@@ -728,11 +762,27 @@
       if (!K.ofertas.length) list.appendChild(h("p", { class: "sub", text: "Nenhuma oferta ainda." }));
       K.ofertas.forEach(function (o, i) {
         var sw = thumbEdit(o, TAM_OFERTA, drawOffers); if (!o.imagem) sw.style.background = o.cor;
-        list.appendChild(h("div", { class: "item" }, [sw,
+        var linha = h("div", { class: "item" });
+        [sw,
           h("div", { class: "it-main" }, [h("strong", { text: o.empresa + " · " + o.desconto }), h("small", { text: o.oferta + " · cupom " + o.cupom + " · até " + o.validade })]),
           toggle(o.ativo, "Oferta ativa", function (v) { o.ativo = v; saveConteudo(); }),
-          h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Remover oferta", onclick: function () { K.ofertas.splice(i, 1); saveConteudo(); drawOffers(); } }, [icon("trash")])
-        ]));
+          botoesOrdem(K.ofertas, i, drawOffers),
+          botaoEditar(function () {
+            abrirEdicao(linha, {
+              campos: CAMPOS_OFERTA, valores: o, cancelar: drawOffers,
+              imagem: { valor: o.imagem, tam: TAM_OFERTA, rotulo: "Foto do produto ou da loja" },
+              aoSalvar: function (v, img) {
+                if (!salvarOuDesfazer(o, function () {
+                  CAMPOS_OFERTA.forEach(function (fd) { o[fd.name] = v[fd.name]; });
+                  o.cupom = (o.cupom || "PONTAL").toUpperCase(); o.imagem = img || "";
+                })) return false;
+                drawOffers();
+              }
+            });
+          }),
+          h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Remover oferta", onclick: function () { if (!confirm("Remover a oferta de " + o.empresa + "?")) return; K.ofertas.splice(i, 1); saveConteudo(); drawOffers(); } }, [icon("trash")])
+        ].forEach(function (x) { linha.appendChild(x); });
+        list.appendChild(linha);
       });
       oCard.body.appendChild(list);
       if (K.ofertas.length) oCard.body.appendChild(h("p", { class: "sub hint", text: "Toque na miniatura de uma oferta para trocar a imagem dela." }));
@@ -797,6 +847,143 @@
     g.appendChild(pCard.el);
   };
 
+  // ---------- EDITAR ITENS (lápis em cada item) ----------
+  // monta os campos de um formulário a partir de uma lista simples
+  function montarCampos(f, campos, valores) {
+    var row = null;
+    campos.forEach(function (fd) {
+      var v = valores && valores[fd.name] != null ? String(valores[fd.name]) : (fd.value ? fd.value() : "");
+      var node;
+      if (fd.area) { var ta = h("textarea", { name: fd.name, placeholder: fd.ph || "" }); ta.value = v; node = h("label", null, [fd.label, ta]); }
+      else if (fd.options) {
+        var sel = h("select", { name: fd.name }, fd.options.map(function (o) { return h("option", { text: o }); }));
+        sel.value = v || fd.options[0]; node = h("label", null, [fd.label, sel]);
+      } else node = field(fd.label, fd.name, v, fd.type, fd.ph);
+      if (fd.half) {
+        if (!row) { row = h("div", { class: "row2" }); f.appendChild(row); }
+        row.appendChild(node);
+        if (row.children.length === 2) row = null;
+      } else { row = null; f.appendChild(node); }
+    });
+  }
+  // abre o formulário preenchido no lugar do item; aoSalvar(valores, imagem) devolve false para não fechar
+  function abrirEdicao(linha, o) {
+    var f = h("form", { class: "form edicao" });
+    var pick = null;
+    if (o.imagem) { pick = imagePicker(o.imagem.valor || "", o.imagem.tam); f.appendChild(h("label", null, [o.imagem.rotulo || "Imagem", pick.el])); }
+    montarCampos(f, o.campos, o.valores);
+    f.appendChild(h("div", { class: "form-actions" }, [
+      h("button", { class: "btn", type: "button", onclick: function () { o.cancelar(); } }, ["Cancelar"]),
+      h("button", { class: "btn btn-primary", type: "submit" }, [icon("check"), "Salvar alterações"])
+    ]));
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = formData(f);
+      var miss = o.campos.filter(function (fd) { return fd.req && !v[fd.name]; });
+      if (miss.length) { toast("Preencha: " + miss.map(function (m) { return m.label; }).join(", ")); return; }
+      if (o.aoSalvar(v, pick ? pick.get() : null) === false) return;
+      toast("Alterações salvas.");
+    });
+    linha.innerHTML = "";
+    linha.classList.add("editando");
+    linha.appendChild(f);
+    var primeiro = f.querySelector("input:not([type=file]):not([type=color]), textarea");
+    if (primeiro) primeiro.focus();
+    linha.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  // botões de lápis e de subir/descer
+  function botaoEditar(fn) {
+    return h("button", { class: "btn btn-sm btn-icon", type: "button", title: "Editar", "aria-label": "Editar", onclick: fn }, [icon("edit")]);
+  }
+  function botoesOrdem(arr, i, depois) {
+    function mover(d) {
+      var j = i + d; if (j < 0 || j >= arr.length) return;
+      var x = arr[i]; arr[i] = arr[j]; arr[j] = x;
+      if (!saveConteudo()) { arr[j] = arr[i]; arr[i] = x; return; }
+      depois();
+    }
+    return h("span", { class: "ordem" }, [
+      h("button", { class: "btn btn-sm btn-icon", type: "button", title: "Subir", "aria-label": "Subir", disabled: i === 0 ? "disabled" : null, onclick: function () { mover(-1); } }, [icon("up")]),
+      h("button", { class: "btn btn-sm btn-icon", type: "button", title: "Descer", "aria-label": "Descer", disabled: i === arr.length - 1 ? "disabled" : null, onclick: function () { mover(1); } }, [icon("down")])
+    ]);
+  }
+  // salva uma mudança; se não der, desfaz
+  function salvarOuDesfazer(item, mudar) {
+    var antes = JSON.stringify(item);
+    mudar();
+    if (!saveConteudo()) { var velho = JSON.parse(antes); Object.keys(item).forEach(function (k) { delete item[k]; }); Object.assign(item, velho); return false; }
+    return true;
+  }
+  var CAMPOS_BANNER = [
+    { label: "Anunciante", name: "anunciante", half: true }, { label: "Título", name: "titulo", half: true, req: true },
+    { label: "Texto", name: "texto" },
+    { label: "Botão", name: "botao", half: true }, { label: "Link (WhatsApp, site, Instagram…)", name: "link", half: true, ph: "https://" },
+    { label: "Cor 1", name: "c1", half: true, type: "color" }, { label: "Cor 2", name: "c2", half: true, type: "color" }
+  ];
+  var CAMPOS_OFERTA = [
+    { label: "Empresa", name: "empresa", half: true, req: true }, { label: "Categoria", name: "categoria", half: true },
+    { label: "Oferta", name: "oferta", req: true },
+    { label: "Preço (opcional)", name: "preco", half: true }, { label: "Desconto", name: "desconto", half: true },
+    { label: "Cupom", name: "cupom", half: true }, { label: "Válido até", name: "validade", half: true },
+    { label: "WhatsApp da loja (opcional)", name: "whatsapp", half: true }, { label: "Cor", name: "cor", half: true, type: "color" }
+  ];
+
+  // ---------- PROGRAMAÇÃO ----------
+  var DIAS_EDIT = [["todos", "Segunda a sexta"], ["sabado", "Sábado"], ["domingo", "Domingo"]];
+  var diaEditando = "todos";
+  PAGES.programacao = function (g) {
+    var P = K.programacao && Array.isArray(K.programacao.todos) ? K.programacao : JSON.parse(JSON.stringify(C.programacao));
+    var c = card({ title: "Programação", desc: "Os horários que aparecem no site e no app. Para um programa que vai até meia-noite, use 24:00.", span: 12 });
+    function hora(s) { return /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(s); }
+    function draw() {
+      c.body.innerHTML = "";
+      var seletor = h("div", { class: "abas abas-dia" });
+      DIAS_EDIT.forEach(function (d) {
+        seletor.appendChild(h("button", { type: "button", class: "aba" + (d[0] === diaEditando ? " on" : ""), onclick: function () { diaEditando = d[0]; draw(); } }, [d[1]]));
+      });
+      c.body.appendChild(seletor);
+      var lista = (P[diaEditando] || []).map(function (x) { return { inicio: x.inicio, fim: x.fim, programa: x.programa }; });
+      var tabela = h("div", { class: "grade-edit" });
+      function linhas() {
+        tabela.innerHTML = "";
+        tabela.appendChild(h("div", { class: "ge-row ge-head" }, [h("span", { text: "Começa" }), h("span", { text: "Termina" }), h("span", { text: "Programa" }), h("span")]));
+        lista.forEach(function (x, i) {
+          var a = h("input", { value: x.inicio, placeholder: "08:00", inputmode: "numeric", "aria-label": "Começa" });
+          var b = h("input", { value: x.fim, placeholder: "10:00", inputmode: "numeric", "aria-label": "Termina" });
+          var p = h("input", { value: x.programa, placeholder: "Nome do programa", "aria-label": "Programa" });
+          a.addEventListener("input", function () { x.inicio = a.value.trim(); });
+          b.addEventListener("input", function () { x.fim = b.value.trim(); });
+          p.addEventListener("input", function () { x.programa = p.value.trim(); });
+          tabela.appendChild(h("div", { class: "ge-row" }, [a, b, p,
+            h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Tirar este horário", onclick: function () { lista.splice(i, 1); linhas(); } }, [icon("trash")])]));
+        });
+      }
+      linhas();
+      c.body.appendChild(tabela);
+      c.body.appendChild(h("div", { class: "form-actions" }, [
+        h("button", { class: "btn", type: "button", onclick: function () {
+          var ult = lista[lista.length - 1];
+          lista.push({ inicio: ult ? ult.fim : "", fim: "", programa: "" }); linhas();
+        } }, [icon("plus"), "Adicionar horário"]),
+        h("button", { class: "btn btn-primary", type: "button", onclick: function () {
+          var limpa = lista.filter(function (x) { return x.programa || x.inicio || x.fim; });
+          var erro = limpa.filter(function (x) { return !hora(x.inicio) || !hora(x.fim) || !x.programa || x.inicio >= x.fim; })[0];
+          if (erro) { toast("Confira o horário de “" + (erro.programa || "sem nome") + "”: use 08:00 e o fim depois do começo."); return; }
+          limpa.sort(function (x, y) { return x.inicio < y.inicio ? -1 : 1; });
+          var antes = K.programacao;
+          P[diaEditando] = limpa;
+          K.programacao = P;
+          if (!saveConteudo()) { K.programacao = antes; return; }
+          C.programacao = P;
+          toast("Programação salva. Já aparece no site e no app.");
+          draw();
+        } }, [icon("check"), "Salvar programação"])
+      ]));
+    }
+    draw();
+    g.appendChild(c.el);
+  };
+
   // ---------- CONTEÚDO DO SITE ----------
   function publishBar() {
     return h("section", { class: "card span-12" }, [
@@ -816,14 +1003,33 @@
       var arr = K[o.key] || (K[o.key] = []);
       if (!arr.length) list.appendChild(h("p", { class: "sub", text: "Nenhum item ainda." }));
       arr.forEach(function (it, i) {
-        list.appendChild(h("div", { class: "item" }, [
+        var linha = h("div", { class: "item" });
+        [
           o.imagem ? thumbEdit(it, o.imagem, draw, o.campoImagem) : null,
           h("div", { class: "it-main" }, [h("strong", { text: o.line1(it) }), h("small", { text: o.line2(it) + (it.exemplo ? " · EXEMPLO" : "") })]),
+          botoesOrdem(arr, i, draw),
+          botaoEditar(function () {
+            var campoImg = o.campoImagem || "imagem";
+            abrirEdicao(linha, {
+              campos: o.fields, valores: it, cancelar: draw,
+              imagem: o.imagem ? { valor: it[campoImg], tam: o.imagem, rotulo: o.rotuloImagem || "Imagem (opcional)" } : null,
+              aoSalvar: function (v, img) {
+                if (o.imagemObrigatoria && !img) { toast("Escolha a foto primeiro."); return false; }
+                if (!salvarOuDesfazer(it, function () {
+                  o.fields.forEach(function (fd) { it[fd.name] = v[fd.name]; });
+                  if (o.imagem) it[campoImg] = img || "";
+                  it.exemplo = false;
+                })) return false;
+                draw();
+              }
+            });
+          }),
           h("button", { class: "btn btn-sm btn-icon", type: "button", "aria-label": "Remover", onclick: function () {
             if (!confirm("Remover “" + o.line1(it) + "”?")) return;
             arr.splice(i, 1); saveConteudo(); draw(); toast("Removido.");
           } }, [icon("trash")])
-        ]));
+        ].forEach(function (x) { if (x) linha.appendChild(x); });
+        list.appendChild(linha);
       });
       c.body.appendChild(list);
       var f = h("form", { class: "form" });
@@ -833,17 +1039,7 @@
         pick = imagePicker("", o.imagem);
         f.appendChild(h("label", null, [o.rotuloImagem || "Imagem (opcional)", pick.el]));
       }
-      var row = null;
-      o.fields.forEach(function (fd) {
-        var node = fd.area
-          ? h("label", null, [fd.label, h("textarea", { name: fd.name, placeholder: fd.ph || "" })])
-          : field(fd.label, fd.name, fd.value ? fd.value() : "", fd.type, fd.ph);
-        if (fd.half) {
-          if (!row) { row = h("div", { class: "row2" }); f.appendChild(row); }
-          row.appendChild(node);
-          if (row.children.length === 2) row = null;
-        } else { row = null; f.appendChild(node); }
-      });
+      montarCampos(f, o.fields, null);
       f.appendChild(h("div", { class: "form-actions" }, [h("button", { class: "btn btn-primary", type: "submit" }, [icon("plus"), o.addLabel])]));
       f.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -1398,6 +1594,7 @@
       desenhar: function (g, aba) {
         var ajudaSalva = NUVEM ? " Tudo o que você muda vai sozinho para o site." : "";
         return abas(g, "conteudo", [
+          { id: "programacao", nome: "Programação", ajuda: "Os horários dos programas em cada dia." + ajudaSalva, desenhar: function (gg) { pegar("programacao", gg); } },
           { id: "noticias", nome: "Notícias", ajuda: "Notícias da Pontal aparecem antes das notícias automáticas." + ajudaSalva, desenhar: function (gg) { pegar("site", gg, ["Notícias da Pontal"]); } },
           { id: "banners", nome: "Banners", ajuda: "Artes dos patrocinadores que passam no alto do app." + ajudaSalva, desenhar: function (gg) { pegar("publicidade", gg, ["Banners do app"]); } },
           { id: "ofertas", nome: "Ofertas", ajuda: "Descontos e cupons das lojas parceiras para os ouvintes." + ajudaSalva, desenhar: function (gg) { pegar("publicidade", gg, ["Ofertas exclusivas"]); } },
