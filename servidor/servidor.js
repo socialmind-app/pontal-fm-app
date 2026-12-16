@@ -454,7 +454,7 @@ app.post("/api/comentarios", rota(async (req) => {
   if (!/^[a-z0-9]{8,40}$/i.test(id)) throw new Erro(400, "Faça seu cadastro para comentar.");
   if (!ID_NOTICIA.test(noticia)) throw new Erro(400, "Notícia inválida.");
   const o = (await banco.query("SELECT nome, bairro, foto FROM ouvintes WHERE id = $1", [id])).rows[0];
-  if (!o || !o.foto) throw new Erro(403, "Faça seu cadastro com foto para comentar.");
+  if (!o) throw new Erro(403, "Faça seu cadastro para comentar.");
   const t = texto(b.texto, 500).replace(/\s+/g, " ");
   if (t.length < 3) throw new Erro(400, "Escreva o seu comentário.");
   if (TEM_LINK.test(t)) throw new Erro(400, "O comentário não pode ter link nem @.");

@@ -58,16 +58,33 @@ async function guardarFoto(n) {
   return LOGO;
 }
 
-const paragrafos = (s) => String(s || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
-  .map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("\n");
+const separar = (s) => String(s || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+const P = (p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`;
+const ZAP_RADIO = "5527996956874";
+
+// espaço de publicidade: banner de um anunciante do painel ou o convite "Anuncie aqui"
+function publicidade(b) {
+  if (!b) {
+    const txt = encodeURIComponent("Olá, Pontal FM! Quero anunciar minha empresa nas reportagens do site.");
+    return `<a class="pub pub-vazio" href="https://wa.me/${ZAP_RADIO}?text=${txt}" target="_blank" rel="noopener">
+      <span class="pub-rot">Publicidade</span><b>Sua marca aqui</b><small>Anuncie nas reportagens da Pontal FM. Toque para falar com a rádio.</small></a>`;
+  }
+  const arte = /^https?:\/\//.test(b.arte) ? b.arte : SITE + "/" + String(b.arte).replace(/^\/+/, "");
+  const link = /^https?:\/\//.test(b.link || "") ? b.link : SITE + "/ouvinte.html#/anuncie";
+  return `<a class="pub" href="${esc(link)}" target="_blank" rel="noopener sponsored">
+      <span class="pub-rot">Publicidade</span><img src="${esc(arte)}" alt="${esc(b.anunciante || "Anunciante")}" loading="lazy"></a>`;
+}
 
 // a matéria inteira, no site (o app é para quem já instalou)
-function pagina(n, foto, outras) {
+function pagina(n, foto, outras, anuncios, desloca) {
   const titulo = n.titulo || "Notícia da Pontal FM";
   const resumo = n.resumo || String(n.texto || "").slice(0, 180);
-  const noApp = `../ouvinte.html#/noticia/${n.id}`;
   const url = `${SITE}/n/${n.id}.html`;
   const zap = "https://wa.me/?text=" + encodeURIComponent(titulo + " " + url);
+  // 3 espaços de anúncio; cada matéria começa por um anunciante diferente, para revezar
+  const pub = (k) => publicidade(anuncios.length ? anuncios[(desloca + k) % anuncios.length] : null);
+  const ps = separar(n.texto), meio = Math.max(1, Math.ceil(ps.length / 2));
+  const texto = ps.slice(0, meio).map(P).join("\n") + "\n" + pub(1) + "\n" + ps.slice(meio).map(P).join("\n");
   const fonte = n.fonte
     ? `<p class="mt-fonte">Fonte: ${/^https?:\/\//.test(n.fonteLink || "") ? `<a href="${esc(n.fonteLink)}" target="_blank" rel="noopener">${esc(n.fonte)}</a>` : esc(n.fonte)}</p>` : "";
   const mais = outras.length ? `<section class="mt-mais"><h2>Mais notícias da Pontal</h2>${outras.map((o) =>
@@ -79,7 +96,7 @@ function pagina(n, foto, outras) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(titulo)} · Pontal FM Linhares</title>
 <meta name="description" content="${esc(resumo)}">
-<meta name="theme-color" content="#070b18">
+<meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Pontal FM Linhares">
 <meta property="og:title" content="${esc(titulo)}">
@@ -90,28 +107,28 @@ function pagina(n, foto, outras) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${url}">
 <link rel="icon" type="image/png" href="../assets/icon-192.png">
-<link rel="stylesheet" href="../landing.css">
-<link rel="stylesheet" href="../materia.css">
+<link rel="stylesheet" href="../materia.css?v=3">
 </head>
-<body class="materia">
-<header class="top">
-  <div class="wrap top-in">
-    <a class="brand" href="../" aria-label="Pontal FM Linhares, início">
-      <img src="../assets/icon-192.png" alt="" width="40" height="40">
+<body>
+<header class="mt-topo">
+  <div class="mt-larg mt-topo-in">
+    <a class="mt-marca" href="../" aria-label="Pontal FM Linhares, início">
+      <img src="../assets/icon-192.png" alt="" width="38" height="38">
       <span><b>Pontal FM</b><small>Linhares · ES</small></span>
     </a>
-    <a class="mt-ouvir" href="../">▶ Ouvir ao vivo</a>
+    <a class="mt-ouvir" href="../">Site da rádio</a>
   </div>
 </header>
-<main class="wrap mt">
+<main class="mt-larg mt">
   <a class="mt-voltar" href="../#noticias">‹ Notícias</a>
   <article>
-    ${foto !== LOGO ? `<img class="mt-foto" src="${esc(foto)}" alt="">` : ""}
     <p class="mt-meta">${esc([n.categoria, n.data].filter(Boolean).join(" · "))}</p>
     <h1>${esc(titulo)}</h1>
     <p class="mt-lead">${esc(resumo)}</p>
+    ${foto !== LOGO ? `<img class="mt-foto" src="${esc(foto)}" alt="">` : ""}
+    ${pub(0)}
     <div class="mt-texto">
-${paragrafos(n.texto)}
+${texto}
     </div>
     ${fonte}
     <div class="mt-acoes">
@@ -119,41 +136,37 @@ ${paragrafos(n.texto)}
       <button class="mt-btn" type="button" id="mtCopiar">Copiar link</button>
     </div>
   </article>
+  ${pub(2)}
   <section class="mt-com">
     <h2 id="mtComTit">Comentários</h2>
     <div id="mtComLista"><p class="mt-vazio">Carregando…</p></div>
-    <a class="mt-btn mt-comentar" href="${esc(noApp)}">Comentar</a>
-    <p class="mt-dica">Para comentar, é só fazer o cadastro rápido da Pontal. Todo comentário passa pela aprovação da rádio.</p>
+    <form class="mt-form" id="mtForm" hidden>
+      <p class="mt-quem" id="mtQuem" hidden></p>
+      <div id="mtCampos">
+        <label>Seu nome<input name="nome" maxlength="60" autocomplete="name"></label>
+        <div class="mt-2col">
+          <label>Bairro<input name="bairro" maxlength="60"></label>
+          <label>WhatsApp<input name="whatsapp" inputmode="tel" maxlength="20" placeholder="(27) 99999-9999" autocomplete="tel"></label>
+        </div>
+      </div>
+      <label>Seu comentário<textarea name="texto" maxlength="500" placeholder="O que você achou desta notícia?"></textarea></label>
+      <label class="mt-anon"><input type="checkbox" name="anonimo"> Comentar como anônimo</label>
+      <button class="mt-btn mt-comentar" type="submit" id="mtEnviar">Enviar comentário</button>
+      <p class="mt-dica" id="mtDica">Todo comentário passa pela aprovação da rádio antes de aparecer. Seu WhatsApp não aparece para ninguém.</p>
+    </form>
   </section>
   ${mais}
+  <footer class="mt-rodape">© Pontal FM Linhares · na sua sintonia.</footer>
 </main>
-<footer class="mt-rodape wrap">© Pontal FM Linhares · na sua sintonia.</footer>
-<script>
-(function () {
-  var ID = ${JSON.stringify(n.id)}, API = ${JSON.stringify(API)};
-  var b = document.getElementById("mtCopiar");
-  b.onclick = function () {
-    var u = ${JSON.stringify(url)};
-    if (navigator.share) { navigator.share({ title: document.title, url: u }).catch(function () {}); return; }
-    if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { b.textContent = "Link copiado!"; });
-  };
-  function quando(d) { d = new Date(d); return isNaN(d) ? "" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }); }
-  var lista = document.getElementById("mtComLista");
-  fetch(API + "/api/comentarios?noticia=" + encodeURIComponent(ID)).then(function (r) { return r.json(); }).then(function (j) {
-    var cs = (j && j.comentarios) || [];
-    document.getElementById("mtComTit").textContent = cs.length ? "Comentários (" + cs.length + ")" : "Comentários";
-    lista.innerHTML = "";
-    if (!cs.length) { lista.innerHTML = '<p class="mt-vazio">Ninguém comentou ainda. Seja o primeiro!</p>'; return; }
-    cs.forEach(function (c) {
-      var d = document.createElement("div"); d.className = "mt-c";
-      var p = document.createElement("p"); p.textContent = c.texto; d.appendChild(p);
-      var s = document.createElement("small");
-      s.textContent = c.nome + (c.bairro ? " · " + c.bairro : "") + " · " + quando(c.criado);
-      d.appendChild(s); lista.appendChild(d);
-    });
-  }).catch(function () { lista.innerHTML = '<p class="mt-vazio">Os comentários não carregaram agora.</p>'; });
-})();
-</script>
+
+<!-- player da rádio: começa a tocar sozinho quando o navegador deixa; senão, no primeiro toque na página -->
+<div class="mt-player" id="mtPlayer">
+  <button type="button" class="mt-play" id="mtPlay" aria-label="Ouvir a Pontal FM ao vivo"><span id="mtIco">▶</span></button>
+  <div class="mt-pl-txt"><b><i class="mt-aovivo"></i>Pontal FM ao vivo</b><small id="mtSom">Toque para ouvir a rádio</small></div>
+</div>
+<audio id="mtAudio" preload="none"></audio>
+
+<script src="../materia.js?v=2" data-id="${esc(n.id)}" data-url="${esc(url)}"></script>
 </body>
 </html>
 `;
@@ -163,11 +176,13 @@ const K = await lerConteudo();
 if (!K) { console.log("compartilhar: servidor não respondeu; páginas não criadas desta vez"); process.exit(0); }
 await mkdir("n", { recursive: true });
 const todas = (K.noticias || []).filter((n) => idOk(n.id) && n.titulo);
+// anunciantes: os banners ativos do painel (com arte), os mesmos do carrossel do app
+const anuncios = (K.banners || []).filter((b) => b && b.ativo !== false && b.arte && b.anunciante !== "Anuncie aqui");
 const lista = [];
 for (const n of todas) {
   const foto = await guardarFoto(n);
   const outras = todas.filter((o) => o.id !== n.id).slice(0, 4);
-  await writeFile(`n/${n.id}.html`, pagina(n, foto, outras));
+  await writeFile(`n/${n.id}.html`, pagina(n, foto, outras, anuncios, lista.length));
   lista.push({ id: n.id, titulo: n.titulo, resumo: n.resumo || "", categoria: n.categoria || "", data: n.data || "", foto: foto === LOGO ? "" : foto });
 }
 // lista para a página inicial do site mostrar as matérias da Pontal primeiro
