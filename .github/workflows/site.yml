@@ -44,6 +44,9 @@ jobs:
       - name: Robô (notícias + audiência)
         run: node robo/robo.mjs
 
+      - name: Páginas de compartilhar das notícias da Pontal
+        run: node robo/compartilhar.mjs
+
       - name: Guardar histórico de audiência
         run: |
           tmp=$(mktemp -d)

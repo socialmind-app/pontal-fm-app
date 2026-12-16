@@ -1118,10 +1118,15 @@
     var actions = el("div", "art-actions");
     var sh = el("button", "btn btn-ghost"); sh.type = "button";
     sh.appendChild(icon("share")); sh.appendChild(document.createTextNode("Compartilhar"));
+    // link de compartilhar: a página n/<id>.html mostra a foto e o título da reportagem no WhatsApp.
+    // Ela é criada pelo robô em até 30 minutos depois de publicar; antes disso, vai o link normal.
+    var linkBonito = location.origin + "/n/" + encodeURIComponent(n.id) + ".html", temBonito = false;
+    if (window.fetch) fetch(linkBonito, { method: "HEAD", cache: "no-store" }).then(function (r) { temBonito = r.ok; }).catch(function () {});
     sh.addEventListener("click", function () {
-      var url = location.href;
-      if (navigator.share) navigator.share({ title: n.titulo, url: url }).catch(function () {});
+      var url = temBonito ? linkBonito : location.href;
+      if (navigator.share) navigator.share({ title: n.titulo, text: n.titulo, url: url }).catch(function () {});
       else if (navigator.clipboard) navigator.clipboard.writeText(n.titulo + " " + url).then(function () { toast("Link copiado!"); });
+      track("noticia_compartilhada", { id: n.id });
     });
     actions.appendChild(sh);
     box.appendChild(actions);
