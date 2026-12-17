@@ -264,7 +264,7 @@ const FUSO = "America/Sao_Paulo";
 function hojeEmSP() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); // AAAA-MM-DD
 }
-const EVENTOS = ["ver", "play", "ping"];
+const EVENTOS = ["ver", "play", "ping", "anuncio", "clique"];   // anuncio = banner apareceu na tela; clique = tocou no banner
 const visitasPorIp = new Map();
 app.post("/api/visita", express.text({ type: "*/*", limit: "2kb" }), rota(async (req) => {
   let b = req.body;
@@ -302,6 +302,86 @@ async function estatisticasNovo() {
 app.get("/api/estatisticas", rota(async (req) => {
   await exigirLogin(req);
   return { novo: await estatisticasNovo(), hoje: hojeEmSP() };
+}));
+
+// ---------------------------------------------------------------------
+//  Relatório para anunciantes: só totais (nenhum nome, nenhum telefone).
+//  A rádio manda o link para quem vai anunciar; ele se atualiza sozinho.
+// ---------------------------------------------------------------------
+async function lerConfig(chave) {
+  const r = (await banco.query("SELECT valor FROM config WHERE chave = $1", [chave])).rows[0];
+  return r ? r.valor : null;
+}
+async function gravarConfig(chave, valor) {
+  await banco.query("INSERT INTO config (chave, valor) VALUES ($1, $2) ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor", [chave, valor]);
+}
+async function relatorio(diasPedido, bannerId) {
+  const dias = [7, 30, 90].includes(+diasPedido) ? +diasPedido : 30;
+  const desde = `now() - interval '${dias} days'`;
+  const um = async (sql, p) => (await banco.query(sql, p || [])).rows;
+  const doc = await lerDocumento("conteudo");
+  const K = (doc && doc.dados) || {};
+  const [site] = await um(`SELECT count(DISTINCT visitante)::int AS pessoas,
+      count(*) FILTER (WHERE evento = 'ver')::int AS visualizacoes,
+      count(*) FILTER (WHERE evento = 'play')::int AS plays,
+      count(*) FILTER (WHERE evento = 'ver' AND pagina LIKE '/n/%')::int AS leituras
+    FROM visitas WHERE evento IN ('ver', 'play') AND criado > ${desde}`);
+  const porDia = await um(`SELECT to_char((criado AT TIME ZONE '${FUSO}')::date, 'YYYY-MM-DD') AS dia, count(DISTINCT visitante)::int AS pessoas
+    FROM visitas WHERE evento IN ('ver', 'play') AND criado > ${desde} GROUP BY 1 ORDER BY 1`);
+  const titulos = {}; (K.noticias || []).forEach(n => { if (n && n.id) titulos[n.id] = n.titulo || ""; });
+  const lidas = (await um(`SELECT substring(pagina from 4) AS id, count(*)::int AS n FROM visitas
+      WHERE evento = 'ver' AND pagina LIKE '/n/%' AND criado > ${desde} GROUP BY 1 ORDER BY 2 DESC LIMIT 12`))
+    .filter(x => titulos[x.id]).slice(0, 5).map(x => ({ titulo: titulos[x.id], leituras: x.n }));
+  const nomes = {}; (K.banners || []).forEach(b => { if (b && b.id) nomes[b.id] = b.anunciante || b.titulo || "Anunciante"; });
+  let banners = (await um(`SELECT substring(pagina from 4) AS id,
+      count(*) FILTER (WHERE evento = 'anuncio')::int AS vezes,
+      count(DISTINCT visitante) FILTER (WHERE evento = 'anuncio')::int AS pessoas,
+      count(*) FILTER (WHERE evento = 'clique')::int AS cliques
+    FROM visitas WHERE evento IN ('anuncio', 'clique') AND pagina LIKE '/b/%' AND criado > ${desde} GROUP BY 1 ORDER BY 2 DESC`))
+    .map(x => ({ id: x.id, anunciante: nomes[x.id] || "Anúncio que saiu do ar", vezes: x.vezes, pessoas: x.pessoas, cliques: x.cliques }));
+  if (bannerId) banners = banners.filter(x => x.id === bannerId);
+  const [inicio] = await um("SELECT min(criado) AS em FROM visitas WHERE evento = 'anuncio'");
+  const [cad] = await um(`SELECT count(*)::int AS total, count(*) FILTER (WHERE criado > ${desde})::int AS novos FROM ouvintes`);
+  const [avisos] = await um("SELECT count(*)::int AS n FROM push_inscritos");
+  const [com] = await um(`SELECT count(*)::int AS n FROM comentarios WHERE aprovado AND NOT oculto AND criado > ${desde}`);
+  const [rec] = await um(`SELECT count(*)::int AS n FROM recados WHERE NOT oculto AND criado > ${desde}`);
+  let insta = null; try { insta = JSON.parse(await lerConfig("relatorio_instagram") || "null"); } catch (e) { insta = null; }
+  return {
+    dias, gerado: new Date().toISOString(),
+    anunciante: bannerId ? (nomes[bannerId] || "Anunciante") : null,
+    site: Object.assign(site, { porDia }), lidas, banners,
+    bannersDesde: inicio && inicio.em ? new Date(inicio.em).toISOString() : null,
+    cadastrados: cad.total, cadastradosNovos: cad.novos, avisos: avisos.n,
+    comentarios: com.n, recados: rec.n,
+    noticias: (K.noticias || []).filter(n => n && !n.exemplo).length,
+    instagram: insta
+  };
+}
+const idBanner = (s) => (/^[\w-]{1,40}$/.test(String(s || "")) ? String(s) : "");
+app.get("/api/relatorio", rota(async (req) => {
+  await exigirLogin(req);
+  return relatorio(req.query.dias, idBanner(req.query.b));
+}));
+// o link que vai para o anunciante: tem uma chave secreta, sem precisar de senha
+app.post("/api/relatorio/link", rota(async (req) => {
+  await exigirLogin(req);
+  let chave = await lerConfig("relatorio_chave");
+  if (!chave || (req.body && req.body.novo)) { chave = crypto.randomBytes(12).toString("base64url"); await gravarConfig("relatorio_chave", chave); }
+  return { chave };
+}));
+app.get("/api/relatorio/publico", rota(async (req, res) => {
+  const chave = await lerConfig("relatorio_chave");
+  const t = String(req.query.t || "");
+  if (!chave || t.length !== chave.length || !crypto.timingSafeEqual(Buffer.from(t), Buffer.from(chave))) throw new Erro(404, "Este link de relatório não vale mais. Peça um novo à rádio.");
+  res.setHeader("Cache-Control", "no-cache");
+  return relatorio(req.query.dias, idBanner(req.query.b));
+}));
+app.put("/api/relatorio/instagram", rota(async (req) => {
+  await exigirLogin(req);
+  const n = Math.round(Number(req.body && req.body.seguidores));
+  if (!(n >= 0 && n < 1e8)) throw new Erro(400, "Número de seguidores inválido.");
+  await gravarConfig("relatorio_instagram", JSON.stringify({ seguidores: n, em: hojeEmSP() }));
+  return { ok: true };
 }));
 
 // ---------------------------------------------------------------------

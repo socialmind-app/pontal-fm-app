@@ -306,6 +306,7 @@
       if (b.link === "anuncie") a.href = "#anuncie";
       else if (b.link) { a.href = b.link; a.target = "_blank"; a.rel = "noopener"; }
       else a.href = "ouvinte.html";
+      if (b.link !== "anuncie" && window.PontalVisita) window.PontalVisita.banner(a, b.id);
       if (b.arte) {                      // só a arte do patrocinador, sem texto por cima
         a.className = "banner so-arte"; a.style.background = "#0b1224";
         a.setAttribute("aria-label", b.anunciante || "Patrocinador");

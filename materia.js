@@ -13,6 +13,38 @@
   var STREAM = "https://stm23.voxhd.com.br:12594/;", META = "https://stm23.voxhd.com.br:12594/stats?sid=1&json=1";
   var $ = function (id) { return document.getElementById(id); };
 
+  // ---------- contagem (só números, sem nome): matéria lida e anúncio visto/tocado ----------
+  var visitante = (function () {
+    var id = "";
+    try { id = localStorage.getItem("pontal-visitante") || ""; } catch (e) { /* sem acesso */ }
+    if (!/^[a-z0-9]{8,40}$/i.test(id)) {
+      id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)).slice(0, 24);
+      try { localStorage.setItem("pontal-visitante", id); } catch (e) { /* cheio */ }
+    }
+    return id;
+  })();
+  function contar(evento, pagina) {
+    try {
+      fetch(API + "/api/visita", { method: "POST", mode: "cors", keepalive: true, headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify({ v: visitante, e: evento, p: pagina }) }).catch(function () {});
+    } catch (e) { /* sem internet */ }
+  }
+  if (ID) contar("ver", "/n/" + String(ID).replace(/[^\w-]/g, ""));
+  var vistos = {};
+  var olho = window.IntersectionObserver ? new IntersectionObserver(function (itens) {
+    itens.forEach(function (it) {
+      var bid = it.target.getAttribute("data-b");
+      if (!it.isIntersecting || vistos[bid]) return;
+      vistos[bid] = 1; olho.unobserve(it.target); contar("anuncio", "/b/" + bid);
+    });
+  }, { threshold: 0.5 }) : null;
+  Array.prototype.forEach.call(document.querySelectorAll(".pub[data-b]"), function (el) {
+    var bid = el.getAttribute("data-b").replace(/[^\w-]/g, "");
+    if (!bid) return;
+    if (olho) olho.observe(el);
+    el.addEventListener("click", function () { contar("clique", "/b/" + bid); });
+  });
+
   // ---------- copiar / compartilhar ----------
   var b = $("mtCopiar");
   if (b) b.onclick = function () {

@@ -12,7 +12,7 @@
   var embed = /[?&]embed=1/.test(location.search) && window.parent !== window;
   var tocando = false;
   var nada = function () {};
-  window.PontalVisita = { ver: nada, play: nada, tocando: function (s) { tocando = !!s; } };
+  window.PontalVisita = { ver: nada, play: nada, banner: nada, tocando: function (s) { tocando = !!s; } };
   if (!API || !window.fetch || location.protocol === "file:") return;
 
   var id = "";
@@ -34,7 +34,26 @@
     } catch (e) { /* sem internet: tudo bem */ }
   }
 
+  // banner de anunciante: conta 1 vez quando pelo menos metade dele aparece na tela
+  // (cada banner conta no máximo 1 vez cada vez que a página abre) e conta cada toque
+  var jaVistos = {};
+  var obs = window.IntersectionObserver ? new IntersectionObserver(function (itens) {
+    itens.forEach(function (it) {
+      var bid = it.target.getAttribute("data-banner");
+      if (!it.isIntersecting || !bid || jaVistos[bid] || document.hidden) return;
+      jaVistos[bid] = 1; obs.unobserve(it.target); enviar("anuncio", "/b/" + bid);
+    });
+  }, { threshold: 0.5 }) : null;
+  function banner(el, bid) {
+    bid = String(bid || "").replace(/[^\w-]/g, "").slice(0, 40);
+    if (!el || !bid || embed) return;
+    el.setAttribute("data-banner", bid);
+    if (obs) obs.observe(el); else if (!jaVistos[bid]) { jaVistos[bid] = 1; enviar("anuncio", "/b/" + bid); }
+    el.addEventListener("click", function () { enviar("clique", "/b/" + bid); });
+  }
+
   window.PontalVisita = {
+    banner: banner,
     ver: function (p) { enviar("ver", p); },
     play: function (p) { enviar("play", p || "/"); },
     tocando: function (s) { tocando = !!s; }

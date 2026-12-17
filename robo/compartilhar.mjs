@@ -75,7 +75,7 @@ function publicidade(b) {
   }
   const arte = /^https?:\/\//.test(b.arte) ? b.arte : SITE + "/" + String(b.arte).replace(/^\/+/, "");
   const link = /^https?:\/\//.test(b.link || "") ? b.link : SITE + "/ouvinte.html#/anuncie";
-  return `<a class="pub" href="${esc(link)}" target="_blank" rel="noopener sponsored">
+  return `<a class="pub" data-b="${esc(b.id || "")}" href="${esc(link)}" target="_blank" rel="noopener sponsored">
       <span class="pub-rot">Publicidade</span><img src="${esc(arte)}" alt="${esc(b.anunciante || "Anunciante")}" loading="lazy"></a>`;
 }
 
@@ -179,7 +179,7 @@ ${texto}
 </div>
 <audio id="mtAudio" preload="none"></audio>
 
-<script src="../materia.js?v=3" data-id="${esc(n.id)}" data-url="${esc(url)}"></script>
+<script src="../materia.js?v=4" data-id="${esc(n.id)}" data-url="${esc(url)}"></script>
 </body>
 </html>
 `;

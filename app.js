@@ -635,6 +635,7 @@
       } else {
         a.href = "#";
       }
+      if (b.link !== "anuncie" && window.PontalVisita) window.PontalVisita.banner(a, b.id);
       a.addEventListener("click", function (e) {
         track("banner_clique", { id: b.id });
         if (a.getAttribute("href") === "#") { e.preventDefault(); toast(b.anunciante + " — " + b.texto); }

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Relatório de audiência · Pontal FM Linhares</title>
+  <meta property="og:title" content="Relatório de audiência da Pontal FM">
+  <meta property="og:description" content="Ouvintes da rádio, visitas ao site e ao app e os números dos anúncios. Atualiza sozinho.">
+  <meta property="og:image" content="https://pontalfmlinhares.com.br/assets/logo-800.jpg">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="relatorio.css?v=1">
+</head>
+<body>
+  <div class="rl-barra">
+    <div class="rl-periodo" role="group" aria-label="Período">
+      <button type="button" data-dias="7">7 dias</button>
+      <button type="button" data-dias="30">30 dias</button>
+      <button type="button" data-dias="90">90 dias</button>
+    </div>
+    <button type="button" class="rl-pdf" id="rlPdf">Baixar PDF</button>
+  </div>
+  <main class="rl" id="rl">
+    <header class="rl-topo">
+      <img src="assets/logo-800.jpg" alt="Pontal FM Linhares" class="rl-logo">
+      <div>
+        <p class="rl-sobre">Relatório de audiência</p>
+        <h1 id="rlTitulo">Pontal FM Linhares</h1>
+        <p class="rl-quando" id="rlQuando">Carregando os números…</p>
+      </div>
+    </header>
+    <div id="rlCorpo"></div>
+    <footer class="rl-rodape">
+      <p>Números reais, contados automaticamente pelo servidor da rádio, pelo site e pelo app. Não guardamos o nome de quem acessa: contamos só pessoas e aparelhos diferentes.</p>
+      <p><b>Pontal FM Linhares</b> · pontalfmlinhares.com.br · WhatsApp (27) 99695-6874</p>
+    </footer>
+  </main>
+  <script src="config.js"></script>
+  <script src="relatorio.js?v=1"></script>
+</body>
+</html>

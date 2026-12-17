@@ -1108,6 +1108,79 @@
   }
   function hoje() { return new Date().toLocaleDateString("pt-BR"); }
 
+  // relatório para anunciantes: um link que se atualiza sozinho (só totais, sem nome de ninguém)
+  function relatorioAnunciantes(g) {
+    var API = String(C.api || "").replace(/\/+$/, ""), cr = "";
+    try { cr = localStorage.getItem("pontal-painel-cracha") || ""; } catch (e) { /* ignora */ }
+    var PAGINA = new URL("../relatorio.html", location.href).href;
+    var chave = "";
+    var c = card({ title: "Relatório para anunciantes", desc: "Escolha o período e para quem é. O link mostra sempre os números do dia em que a pessoa abrir.", span: 12 });
+    g.appendChild(c.el);
+    if (!cr || !API) { semDados(c.body, "Entre no painel com o seu e-mail para gerar o link do relatório."); return; }
+    var bans = (K.banners || []).filter(function (b) { return b && b.id && b.link !== "anuncie" && b.anunciante !== "Anuncie aqui"; });
+    var selDias = h("select", { name: "dias" }, [["30", "Últimos 30 dias"], ["7", "Últimos 7 dias"], ["90", "Últimos 90 dias"]].map(function (o) { return h("option", { value: o[0], text: o[1] }); }));
+    var selQuem = h("select", { name: "quem" }, [h("option", { value: "", text: "Geral (para quem vai anunciar)" })].concat(bans.map(function (b) {
+      return h("option", { value: b.id, text: "Só o anúncio de " + (b.anunciante || b.titulo || "anunciante") + (b.ativo ? "" : " (fora do ar)") });
+    })));
+    var form = h("div", { class: "form" }, [h("div", { class: "row2" }, [h("label", null, ["Período", selDias]), h("label", null, ["Para quem é", selQuem])])]);
+    c.body.appendChild(form);
+    function link(extra) {
+      var u = PAGINA + "?t=" + encodeURIComponent(chave) + "&dias=" + selDias.value + (selQuem.value ? "&b=" + encodeURIComponent(selQuem.value) : "");
+      return u + (extra || "");
+    }
+    function nomeQuem() { var o = selQuem.options[selQuem.selectedIndex]; return selQuem.value ? o.textContent.replace(/^Só o anúncio de /, "").replace(/ \(fora do ar\)$/, "") : ""; }
+    var btZap = h("button", { class: "btn btn-primary", type: "button", text: "Mandar pelo WhatsApp", onclick: function () {
+      var txt = selQuem.value
+        ? "Olá! Aqui estão os números do anúncio da " + nomeQuem() + " na Pontal FM Linhares, junto com a audiência da rádio. O relatório se atualiza sozinho: " + link()
+        : "Olá! Este é o relatório de audiência da Pontal FM Linhares, com os ouvintes da rádio, as visitas ao site e ao app e os números dos anúncios. Ele se atualiza sozinho: " + link();
+      window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
+    } });
+    var btCopiar = h("button", { class: "btn", type: "button", text: "Copiar link", onclick: function () {
+      (navigator.clipboard ? navigator.clipboard.writeText(link()) : Promise.reject()).then(function () { toast("Link copiado. É só colar na conversa."); }, function () { prompt("Copie o link:", link()); });
+    } });
+    var btAbrir = h("button", { class: "btn", type: "button", text: "Abrir", onclick: function () { window.open(link(), "_blank", "noopener"); } });
+    var btPdf = h("button", { class: "btn", type: "button", text: "Baixar PDF", onclick: function () { window.open(link("&pdf=1"), "_blank", "noopener"); } });
+    var botoes = h("div", { class: "form-actions", style: "justify-content:flex-start;flex-wrap:wrap;margin-top:12px" }, [btZap, btCopiar, btAbrir, btPdf]);
+    [btZap, btCopiar, btAbrir, btPdf].forEach(function (b) { b.disabled = true; });
+    c.body.appendChild(botoes);
+    var dica = h("p", { class: "sub hint", text: "Gerando o link…" });
+    c.body.appendChild(dica);
+    var previa = h("iframe", { title: "Prévia do relatório", style: "width:100%;height:1150px;border:1px solid var(--border, #2a3550);border-radius:14px;margin-top:14px;background:#fff" });
+    c.body.appendChild(previa);
+    function atualizar() { if (chave) previa.src = link(); }
+    selDias.addEventListener("change", atualizar); selQuem.addEventListener("change", atualizar);
+    function pedirChave(nova) {
+      return fetch(API + "/api/relatorio/link", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cr }, body: JSON.stringify({ novo: !!nova }) })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function (j) {
+          chave = j.chave; [btZap, btCopiar, btAbrir, btPdf].forEach(function (b) { b.disabled = false; });
+          dica.textContent = "Quem receber o link vê só os totais: nenhum nome nem telefone de ouvinte."; atualizar();
+        })
+        .catch(function () { dica.textContent = "Não deu para gerar o link agora. Confira a internet e abra esta tela de novo."; });
+    }
+    pedirChave(false);
+
+    // seguidores do Instagram (o painel não consegue puxar sozinho)
+    var ci = card({ title: "Seguidores no Instagram", desc: "Digite o número que aparece no perfil da rádio. Ele entra no relatório com a data de hoje.", kind: "manual", span: 6 });
+    var inp = h("input", { type: "number", min: "0", inputmode: "numeric", placeholder: "Ex.: 5200", "aria-label": "Seguidores no Instagram" });
+    var salvar = h("button", { class: "btn btn-primary", type: "button", text: "Salvar", onclick: function () {
+      var n = Math.round(+inp.value);
+      if (!(n >= 0) || inp.value === "") { toast("Digite só o número de seguidores."); return; }
+      fetch(API + "/api/relatorio/instagram", { method: "PUT", headers: { "Content-Type": "application/json", Authorization: "Bearer " + cr }, body: JSON.stringify({ seguidores: n }) })
+        .then(function (r) { if (!r.ok) throw 0; toast("Seguidores salvos no relatório."); atualizar(); })
+        .catch(function () { toast("Não deu para salvar agora. Tente de novo."); });
+    } });
+    ci.body.appendChild(h("div", { class: "form" }, [h("div", { class: "row2" }, [inp, salvar])]));
+    g.appendChild(ci.el);
+
+    var ct = card({ title: "Trocar o link", desc: "Se um link foi parar com quem não devia, gere outro. Os links que você já mandou param de abrir.", span: 6 });
+    ct.body.appendChild(h("button", { class: "btn", type: "button", text: "Gerar um link novo", onclick: function () {
+      if (!confirm("Gerar um link novo? Os relatórios que você já mandou vão parar de abrir.")) return;
+      pedirChave(true).then(function () { toast("Link novo pronto."); });
+    } }));
+    g.appendChild(ct.el);
+  }
+
   // notícias de Linhares que o robô achou: a equipe escreve a versão da Pontal (à mão ou com IA)
   function paraReescrever(cardNoticias) {
     var c = card({ title: "Escrever notícia a partir dos jornais", desc: "Escolha uma notícia de Linhares. A versão da Pontal abre dentro do app e leva a fonte no final.", span: 12 });
@@ -1985,6 +2058,7 @@
       desenhar: function (g, aba) {
         return abas(g, "anunciantes", [
           { id: "contratos", nome: "Contratos e pagamentos", ajuda: "Cadastre cada anunciante e marque quando pagar.", desenhar: function (gg) { pegar("anunciantes", gg); } },
+          { id: "relatorio", nome: "Relatório para anunciantes", ajuda: "Os números reais da rádio, do site, do app e dos banners num link que se atualiza sozinho. Mande para quem vai fechar publicidade ou para quem já anuncia.", desenhar: function (gg) { relatorioAnunciantes(gg); } },
           { id: "precos", nome: "Preços no app", ajuda: "Os valores que aparecem para as empresas na tela Anuncie do app.", desenhar: function (gg) { PAGES.precosAnuncio(gg); } },
           { id: "patrocinios", nome: "Patrocínio de programas", desenhar: function (gg) { pegar("publicidade", gg, ["Patrocínio de programas"]); } },
           { id: "audio", nome: "Anúncios em áudio", desenhar: function (gg) { pegar("publicidade", gg, ["Publicidade em áudio"]); } },
