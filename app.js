@@ -989,8 +989,23 @@
   function exTag(item) { return item && item.exemplo ? el("span", "tag-demo inline", "EXEMPLO") : null; }
   function slug(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z]+/g, ""); }
   var CAT_ICON = { promocao: "gift", programacao: "calendar", linhares: "pin" };
+  // parágrafos do texto; @perfil vira link do Instagram e https://... vira link
+  var LINKS = /(^|[\s(])@([a-z0-9_.]{2,30}[a-z0-9_])|https?:\/\/[^\s<>"]+[^\s<>".,;:!?)]/gi;
   function paragraphs(box, text) {
-    String(text || "").split(/\n{2,}/).forEach(function (p) { if (p.trim()) box.appendChild(el("p", null, p.trim())); });
+    String(text || "").split(/\n{2,}/).forEach(function (p) {
+      p = p.trim(); if (!p) return;
+      var par = el("p"), ult = 0, m;
+      LINKS.lastIndex = 0;
+      while ((m = LINKS.exec(p))) {
+        var ini = m.index + (m[1] ? m[1].length : 0), url, txt;
+        if (m[2]) { url = "https://www.instagram.com/" + m[2] + "/"; txt = "@" + m[2]; } else { url = m[0]; txt = m[0]; }
+        par.appendChild(document.createTextNode(p.slice(ult, ini)));
+        var a = el("a", null, txt); a.href = url; a.target = "_blank"; a.rel = "noopener";
+        par.appendChild(a); ult = m.index + m[0].length;
+      }
+      par.appendChild(document.createTextNode(p.slice(ult)));
+      box.appendChild(par);
+    });
   }
 
   // imagem de capa (banner, oferta, notícia). Se não carregar, some e fica a cor.

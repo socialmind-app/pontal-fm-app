@@ -59,7 +59,11 @@ async function guardarFoto(n) {
 }
 
 const separar = (s) => String(s || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-const P = (p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`;
+// @perfil vira link do Instagram e https://... vira link (o texto já vem escapado)
+const linkar = (s) => s
+  .replace(/(^|[\s(])@([a-z0-9_.]{2,30}[a-z0-9_])/gi, (m, a, u) => `${a}<a href="https://www.instagram.com/${u}/" target="_blank" rel="noopener">@${u}</a>`)
+  .replace(/(^|[\s(])(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)])/gi, (m, a, u) => `${a}<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const P = (p) => `<p>${linkar(esc(p)).replace(/\n/g, "<br>")}</p>`;
 const ZAP_RADIO = "5527996956874";
 
 // espaço de publicidade: banner de um anunciante do painel ou o convite "Anuncie aqui"
@@ -116,7 +120,7 @@ function pagina(n, foto, outras, anuncios, desloca) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${url}">
 <link rel="icon" type="image/png" href="../assets/icon-192.png">
-<link rel="stylesheet" href="../materia.css?v=4">
+<link rel="stylesheet" href="../materia.css?v=5">
 </head>
 <body>
 <header class="mt-topo">
