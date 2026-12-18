@@ -44,7 +44,7 @@ window.RADIO_CONTEUDO = {
       id: "b-belezaebrilho", anunciante: "Beleza & Brilho",
       titulo: "Até 10% de desconto em maquiagem",
       texto: "Loja online de maquiagem",
-      botao: "Falar no WhatsApp", link: "https://wa.me/5527998188416",
+      botao: "Falar no WhatsApp", link: "https://wa.me/5527998188416?text=Ol%C3%A1!%20Vi%20o%20an%C3%BAncio%20da%20Beleza%20%26%20Brilho%20na%20Pontal%20FM%20e%20quero%20aproveitar%20o%20desconto.",
       cores: ["#e84999", "#f7c948"], arte: "assets/anunciantes/beleza-e-brilho.jpg",
       ativo: true
     }
