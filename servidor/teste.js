@@ -291,6 +291,26 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
       if (tipo === "bytes") return { bytes: Buffer.from(fotoJpg), tipo: "image/jpeg" };
       return PAGINA;
     });
+    // ir atrás da foto: jornal sem crédito oficial -> foto da Prefeitura sobre o mesmo assunto
+    {
+      const FEED = "<rss><item><title>Prefeitura entrega nova UBS em Pontal do Ipiranga com investimento</title><description>&lt;img src=&quot;https://linhares.es.gov.br/wp-content/uploads/2026/12/UBS-PONTAL.jpeg&quot;&gt; &lt;p&gt;Foto: Gustavo da Silva&lt;/p&gt;</description></item>"
+        + "<item><title>Cacau de Linhares avança</title><description>&lt;img src=&quot;https://linhares.es.gov.br/wp-content/uploads/cacau.jpg&quot;&gt;</description></item></rss>";
+      RD._trocar(async (url, tipo) => {
+        if (url === "https://linhares.es.gov.br/feed/") return FEED;
+        if (tipo === "bytes") return { bytes: Buffer.from(fotoJpg), tipo: "image/jpeg" };
+        return "<html><p>Matéria sem crédito de foto.</p></html>";
+      });
+      const f = await RD.fotoLiberada({ titulo: "Pontal do Ipiranga recebe nova UBS", resumo: "Unidade com investimento da prefeitura", link: "https://jornal.test/ubs", fonte: "A Gazeta", imagem: "https://jornal.test/foto.jpg" });
+      assert.ok(f); assert.equal(f.credito, "Gustavo da Silva/Prefeitura de Linhares");
+      const nada = await RD.fotoLiberada({ titulo: "Show de Natal na praça", resumo: "", link: "https://jornal.test/show", fonte: "A Gazeta", imagem: "https://jornal.test/f.jpg" });
+      assert.equal(nada, null);
+      console.log("ok  vai atrás da foto oficial da Prefeitura quando o jornal não tem foto liberada");
+    }
+    RD._trocar(async (url, tipo) => {
+      if (url.startsWith("https://pontalfmlinhares")) return LISTA_D;
+      if (tipo === "bytes") return { bytes: Buffer.from(fotoJpg), tipo: "image/jpeg" };
+      return PAGINA;
+    });
     const enviados = [];
     srv.upost._trocarEnviar(async c => { enviados.push(c); return { ok: true, status: 201 }; });
     r = await pedir("POST", "/api/reportagem-do-dia?esperar=1"); assert.equal(r.status, 401); console.log("ok  reportagem do dia não abre sem a chave ou o login");

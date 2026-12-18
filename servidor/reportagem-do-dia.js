@@ -60,8 +60,56 @@ function candidatas(lista, usados, d) {
     .sort((a, b) => (ordemArea[a.area] ?? 3) - (ordemArea[b.area] ?? 3) || Date.parse(b.data) - Date.parse(a.data));
 }
 
-/** Foto liberada da matéria: { bytes, tipo, credito } ou null. Só com crédito oficial/divulgação. */
+// ---- ir atrás da foto oficial: o mesmo assunto no feed da Prefeitura de Linhares ----
+const FEED_OFICIAL = "https://linhares.es.gov.br/feed/";
+const PALAVRAS_VAZIAS = new Set("para com sem pelo pela pelos pelas como mais menos entre sobre apos após ate até este esta estes estas esse essa isso nesta neste nesse nessa desde quando onde que dos das nos nas uma umas uns por seu sua seus suas ser sao são tem têm vai vão foi foram ano anos hoje ainda tambem também linhares cidade municipio município".split(" "));
+function palavras(s) {
+  return new Set(String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ")
+    .split(/\s+/).filter(w => w.length >= 4 && !PALAVRAS_VAZIAS.has(w)));
+}
+let feedCache = null, feedEm = 0;
+async function itensOficiais() {
+  if (feedCache && Date.now() - feedEm < 30 * 60000) return feedCache;
+  const xml = await baixar(FEED_OFICIAL);
+  feedCache = (xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || []).map(it => {
+    const solto = it.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#8211;/g, "–");
+    const titulo = ((solto.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/) || [])[1] || "").trim();
+    const imagem = ((solto.match(/https:\/\/linhares\.es\.gov\.br\/wp-content\/uploads\/[^"' <>]+?\.(?:jpe?g|png)/i) || [])[0]) || "";
+    const cr = (solto.match(/Fotos?\s*:\s*([^<|"]{3,60})/i) || [])[1];
+    return { titulo, imagem, credito: cr ? cr.trim().replace(/\s+/g, " ") : "" };
+  }).filter(x => x.titulo && x.imagem && !NAO_E_FOTO.test(x.imagem));
+  feedEm = Date.now();
+  return feedCache;
+}
+/** A foto oficial da mesma notícia, se a Prefeitura publicou o assunto. */
+async function fotoOficialParecida(n) {
+  let itens = [];
+  try { itens = await itensOficiais(); } catch (e) { return null; }
+  const p = palavras(n.titulo + " " + (n.resumo || ""));
+  let melhor = null, nota = 0;
+  for (const it of itens) {
+    const q = palavras(it.titulo);
+    if (!q.size) continue;
+    let iguais = 0; for (const w of q) if (p.has(w)) iguais++;
+    const s = iguais / q.size;
+    if (iguais >= 3 && s >= 0.45 && s > nota) { melhor = it; nota = s; }
+  }
+  if (!melhor) return null;
+  try {
+    const f = await baixar(melhor.imagem, "bytes");
+    if (!/^image\/(jpeg|png)/.test(f.tipo) || f.bytes.length < 5000 || f.bytes.length > 3 * 1024 * 1024) return null;
+    const credito = melhor.credito ? melhor.credito.replace(/\/?\s*Prefeitura de Linhares\s*$/i, "") + "/Prefeitura de Linhares" : "Prefeitura de Linhares";
+    return { bytes: f.bytes, tipo: f.tipo.split(";")[0], credito };
+  } catch (e) { return null; }
+}
+
+/** Foto liberada: a da própria matéria (se o crédito for oficial) ou, senão, a da Prefeitura sobre o mesmo assunto. */
 async function fotoLiberada(n) {
+  return (await fotoDaMateria(n)) || (await fotoOficialParecida(n));
+}
+
+/** Foto liberada da matéria: { bytes, tipo, credito } ou null. Só com crédito oficial/divulgação. */
+async function fotoDaMateria(n) {
   if (!n.imagem || NAO_E_FOTO.test(n.imagem)) return null;
   let pagina = "";
   try { pagina = await baixar(n.link); } catch (e) { /* site fora do ar */ }
@@ -115,9 +163,17 @@ async function rodar(dep, opcoes) {
     const opcoesN = candidatas(lista, usadosSet);
     if (!opcoesN.length) return { pulado: "nenhuma notícia boa hoje" };
 
+    // vai atrás das fotos: entre as 6 melhores, as que têm foto liberada vêm primeiro
+    const fotos = new Map();
+    for (const c of opcoesN.slice(0, 6)) {
+      const f = await fotoLiberada(c).catch(() => null);
+      if (f) fotos.set(c.link, f);
+    }
+    const ordem = opcoesN.slice(0, 6).filter(c => fotos.has(c.link)).concat(opcoesN.filter(c => !fotos.has(c.link)));
+
     // tenta até 3 notícias (a IA pode falhar ou a matéria pode estar fora do ar)
     let n = null, escrita = null;
-    for (const c of opcoesN.slice(0, 3)) {
+    for (const c of ordem.slice(0, 3)) {
       try { escrita = await dep.redacao.escrever(c.link); n = c; break; }
       catch (e) { console.error("[reportagem do dia] não deu para escrever", c.link, e.message); usados.push(c.link); }
     }
@@ -129,7 +185,7 @@ async function rodar(dep, opcoes) {
       return { pulado: "assunto sensível" };
     }
 
-    const foto = await fotoLiberada(n);
+    const foto = fotos.get(n.link) || null;
     const id = "n" + agora().getTime();
     const noticia = {
       id, titulo: escrita.titulo, resumo: escrita.resumo,
@@ -176,6 +232,6 @@ async function rodar(dep, opcoes) {
 }
 
 module.exports = {
-  rodar, candidatas, meioDia, SENSIVEL, FOTO_LIBERADA,
-  _trocar(b, a) { if (b) baixar = b; if (a) agora = a; }
+  rodar, candidatas, palavras, fotoLiberada, meioDia, SENSIVEL, FOTO_LIBERADA,
+  _trocar(b, a) { if (b) baixar = b; if (a) agora = a; feedCache = null; }
 };
