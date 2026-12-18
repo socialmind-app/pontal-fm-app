@@ -17,6 +17,16 @@ const MAX_POR_DIA = 40;
 let chamarIA = chamarAnthropic;      // trocado nos testes
 let baixarTexto = baixarDaInternet;  // trocado nos testes
 const usoPorDia = new Map();
+let ultimoUso = null; // quantos "pedaços de texto" (tokens) a última chamada usou
+
+// preço do Claude Haiku 5.5 (dólares por 1 milhão de tokens): entrada 0,10 e saída 0,50
+const PRECO = { entrada: 0.1, saida: 0.5 };
+function custoDoUso(u) {
+  if (!u) return null;
+  const entrada = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+  const saida = u.output_tokens || 0;
+  return { entrada, saida, dolares: Math.round(((entrada * PRECO.entrada + saida * PRECO.saida) / 1e6) * 1e6) / 1e6 };
+}
 
 function ligada() { return !!String(process.env.ANTHROPIC_API_KEY || "").trim() || chamarIA !== chamarAnthropic; }
 
@@ -83,6 +93,7 @@ async function chamarAnthropic(sistema, pedido) {
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((j.error && j.error.message) || "HTTP " + r.status);
+  ultimoUso = j.usage || null;
   return (j.content || []).map((c) => c.text || "").join("");
 }
 
@@ -104,7 +115,10 @@ async function escrever(link) {
   if (soResumo) materia = [n.titulo, n.resumo, materia].filter(Boolean).join("\n");
   const pedido = `Título original: ${n.titulo}\nResumo original: ${n.resumo || ""}\n\nMatéria:\n${materia}`;
   usoPorDia.clear(); usoPorDia.set(dia, usados + 1);
+  ultimoUso = null;
   const resposta = await chamarIA(SISTEMA, pedido);
+  const uso = custoDoUso(ultimoUso);
+  if (uso) console.log("[ia] escreveu com", uso.entrada, "tokens de entrada e", uso.saida, "de saída = US$", uso.dolares);
   const m = resposta.match(/\{[\s\S]*\}/);
   let j = null;
   try { j = m && JSON.parse(m[0]); } catch (e) {
@@ -115,7 +129,7 @@ async function escrever(link) {
   const limpar = (s, max) => String(s || "").replace(/\r/g, "").trim().slice(0, max);
   return {
     titulo: limpar(j.titulo, 140), resumo: limpar(j.resumo, 300), texto: limpar(j.texto, 6000),
-    fonte: n.fonte, link: n.link, so_resumo: soResumo
+    fonte: n.fonte, link: n.link, so_resumo: soResumo, uso
   };
 }
 

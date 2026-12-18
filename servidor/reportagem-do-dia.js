@@ -158,7 +158,7 @@ async function rodar(dep, opcoes) {
       instagram = r.ok ? "agendada para as 12h" : "o Upost recusou (" + r.status + ")";
     }
     console.log("[reportagem do dia]", publicada.titulo, "|", n.fonte, "| foto:", foto ? foto.credito : "sem", "| Instagram:", instagram);
-    return { ok: true, id, titulo: publicada.titulo, fonte: n.fonte, foto: Boolean(foto), instagram, link: SITE + "/n/" + id + ".html" };
+    return { ok: true, id, titulo: publicada.titulo, fonte: n.fonte, foto: Boolean(foto), instagram, uso: escrita.uso || null, link: SITE + "/n/" + id + ".html" };
   } finally {
     rodando = false;
   }
