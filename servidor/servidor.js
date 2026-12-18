@@ -533,7 +533,7 @@ app.post("/api/story-noticia", rota(async (req) => {
   await exigirLogin(req);
   const corpo = req.body || {};
   const doc = await lerDocumento("conteudo");
-  const n = ((doc && doc.noticias) || []).find(x => x && x.id === String(corpo.id || ""));
+  const n = ((doc && doc.dados && doc.dados.noticias) || []).find(x => x && x.id === String(corpo.id || ""));
   if (!n) throw new Erro(404, "Notícia não encontrada.");
   let foto = null;
   const img = String(n.imagem || "");
