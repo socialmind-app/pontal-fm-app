@@ -21,6 +21,7 @@ const redacao = require("./redacao");
 const upost = require("./upost");
 const reportagemDoDia = require("./reportagem-do-dia");
 const arteJornal = require("./arte-jornal");
+const storiesProgramacao = require("./stories-programacao");
 
 const PORTA = process.env.PORT || 3000;
 const ADMINS = String(process.env.ADMIN_EMAILS || "").split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
@@ -492,6 +493,32 @@ app.post("/api/reportagem-do-dia", rota(async (req, res) => {
   const dep = { redacao, upost, arte: arteJornal, lerDocumento, gravarDocumento, lerConfig, gravarConfig, guardarFotos, base: enderecoPublico(req) };
   if (req.query.esperar === "1") return await reportagemDoDia.rodar(dep, { forcar });
   reportagemDoDia.rodar(dep, { forcar }).then(r => console.log("[reportagem do dia]", JSON.stringify(r))).catch(e => console.error("[reportagem do dia]", e.message));
+  // no mesmo toque das 8h, agenda os Stories da programação das próximas horas
+  storiesProgramacao.rodar(depStories(req)).catch(e => console.error("[stories]", e.message));
+  res.status(202);
+  return { ok: true, recebido: true };
+}));
+
+// Stories da programação ("Daqui a pouco no ar"), agendados no Upost 15 min antes de cada programa
+function depStories(req) {
+  return { grade: () => push.gradeAtual(), arte: arteJornal, upost, guardarFotos, base: enderecoPublico(req), lerConfig, gravarConfig };
+}
+app.post("/api/stories-programacao", rota(async (req, res) => {
+  if (!chaveDoUpost(req)) await exigirLogin(req);
+  // teste: 1 Story do próximo programa, para sair em 7 minutos (só a equipe logada)
+  if (req.query.teste === "1") {
+    await exigirLogin(req);
+    const grade = await push.gradeAtual();
+    const prox = storiesProgramacao.planejar(grade, new Date(Date.now() - 24 * 36e5)).concat(storiesProgramacao.planejar(grade))
+      .find(s => s.quando.getTime() + 15 * 60000 > Date.now()) || { programa: "Pontal FM", inicio: "", fim: "" };
+    const jpg = await arteJornal.gerarStory(prox);
+    const imagem = await guardarFotos("data:image/jpeg;base64," + Buffer.from(jpg).toString("base64"), enderecoPublico(req), { n: 0 });
+    const r = await upost.enviarStory({ id: "st-teste-" + Date.now(), imagem, quando: new Date(Date.now() + 7 * 60000), legenda: "Story de teste: " + prox.programa });
+    return { ok: r.ok, status: r.status, programa: prox.programa, imagem };
+  }
+  const dep = depStories(req);
+  if (req.query.esperar === "1") return await storiesProgramacao.rodar(dep);
+  storiesProgramacao.rodar(dep).catch(e => console.error("[stories]", e.message));
   res.status(202);
   return { ok: true, recebido: true };
 }));

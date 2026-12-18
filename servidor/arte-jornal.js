@@ -154,3 +154,67 @@ async function gerarArte(r) {
 }
 
 module.exports = { gerarArte, EDITORIAS };
+
+// ---------------------------------------------------------------------
+//  Story da programação (1080×1920): "Daqui a pouco no ar"
+//  Fundo azul da Pontal, logo grande, nome do programa e horário.
+//  Nada de enfeite. Topo e rodapé livres (o Instagram põe botões ali).
+// ---------------------------------------------------------------------
+function horaBonita(s) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || ""));
+  if (!m) return "";
+  const h = +m[1], min = m[2];
+  if (h === 24 || (h === 0 && min === "00")) return "meia-noite";
+  return h + "h" + (min === "00" ? "" : min);
+}
+
+async function gerarStory(p) {
+  const SW = 1080, SH = 1920;
+  const cv = createCanvas(SW, SH);
+  const ctx = cv.getContext("2d");
+  const fundo = ctx.createLinearGradient(0, 0, 0, SH);
+  fundo.addColorStop(0, "#0a3aae"); fundo.addColorStop(1, "#0d2056");
+  ctx.fillStyle = fundo; ctx.fillRect(0, 0, SW, SH);
+  ctx.textBaseline = "top";
+
+  const logo = await loadImage(LOGO);
+  const lw = 680, lh = Math.round(logo.height * lw / logo.width);
+  ctx.drawImage(logo, (SW - lw) / 2, 300, lw, lh);
+
+  // selo laranja
+  let y = 300 + lh + 150;
+  ctx.font = "44px OpenSansExtra";
+  const selo = String(p.chamada || "DAQUI A POUCO NO AR").toUpperCase();
+  const sw = ctx.measureText(selo).width + 90;
+  ctx.fillStyle = "#f06a0c"; arredondado(ctx, (SW - sw) / 2, y, sw, 92, 46); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.fillText(selo, (SW - sw) / 2 + 45, y + 18);
+  y += 92 + 70;
+
+  // nome do programa (diminui até caber em 3 linhas)
+  let tam = 118, linhas;
+  do { ctx.font = tam + "px OpenSansExtra"; linhas = quebrar(ctx, p.programa, SW - 160); if (linhas.length <= 3) break; tam -= 6; } while (tam > 60);
+  ctx.fillStyle = "#fff";
+  for (const l of linhas) { ctx.fillText(l, (SW - ctx.measureText(l).width) / 2, y); y += Math.round(tam * 1.12); }
+  y += 40;
+
+  // horário
+  const ini = horaBonita(p.inicio), fim = horaBonita(p.fim);
+  const hora = ini && fim ? "das " + ini + " às " + fim : ini ? "às " + ini : "";
+  if (hora) { ctx.font = "64px OpenSansBold"; ctx.fillStyle = "#ffd23f"; ctx.fillText(hora, (SW - ctx.measureText(hora).width) / 2, y); }
+
+  // onde ouvir
+  const base = SH - 470;
+  ctx.font = "46px OpenSans"; ctx.fillStyle = "#fff";
+  const l1 = "Ouça ao vivo no app e no site";
+  ctx.fillText(l1, (SW - ctx.measureText(l1).width) / 2, base);
+  ctx.font = "54px OpenSansBold";
+  const l2 = "pontalfmlinhares.com.br";
+  ctx.fillText(l2, (SW - ctx.measureText(l2).width) / 2, base + 72);
+  ctx.font = "40px OpenSansItalic"; ctx.fillStyle = "#ffd23f";
+  const l3 = "link na bio";
+  ctx.fillText(l3, (SW - ctx.measureText(l3).width) / 2, base + 150);
+
+  return cv.encode("jpeg", 90);
+}
+
+module.exports.gerarStory = gerarStory;

@@ -317,6 +317,35 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     R._trocar(null, null);
   }
 
+  // ---- Stories da programação ----
+  {
+    const ST = require("./stories-programacao");
+    const grade = { todos: [
+      { inicio: "04:00", fim: "06:00", programa: "Madrugada" },
+      { inicio: "08:00", fim: "11:00", programa: "Manhã Pontal" },
+      { inicio: "13:00", fim: "17:00", programa: "Tarde Pontal" },
+      { inicio: "21:00", fim: "23:00", programa: "Noite" }
+    ], sabado: [{ inicio: "08:00", fim: "12:00", programa: "Sabadaço Pontal" }] };
+    // sexta 18/12/2026 às 8h de Brasília (11h UTC)
+    const plano = ST.planejar(grade, new Date("2026-12-18T11:00:00Z"));
+    assert.deepEqual(plano.map(s => s.id), ["st-20261218-1300", "st-20261219-0800"]);
+    assert.equal(plano[0].quando.toISOString(), "2026-12-18T15:45:00.000Z");
+    console.log("ok  Stories só de dia (6h às 21h), 15 min antes, com a grade de cada dia da semana");
+    const enviados = [];
+    srv.upost._trocarEnviar(async c => { enviados.push(c); return { ok: true, status: 201 }; });
+    r = await pedir("PUT", "/api/conteudo", { conteudo: Object.assign((await pedir("GET", "/api/conteudo")).corpo.conteudo, { programacao: grade }) }, cracha); assert.equal(r.status, 200);
+    await new Promise(x => setTimeout(x, 150)); enviados.length = 0;
+    r = await pedir("POST", "/api/stories-programacao?esperar=1"); assert.equal(r.status, 401); console.log("ok  Stories não abrem sem a chave ou o login");
+    r = await pedir("POST", "/api/stories-programacao?esperar=1", {}, cracha); assert.equal(r.status, 200, JSON.stringify(r.corpo));
+    const qtd = r.corpo.agendados.length;
+    assert.equal(enviados.length, qtd); assert.ok(enviados.every(e => e.tipo === "STORY" && /\/img\/[0-9a-f]{32}\.jpg$/.test(e.imagem) && e.agendarPara));
+    r = await pedir("POST", "/api/stories-programacao?esperar=1", {}, cracha); assert.equal(r.corpo.agendados.length, 0);
+    console.log("ok  Story vai para o Upost com a arte, agendado, e não repete (" + qtd + " agora)");
+    const { gerarStory } = require("./arte-jornal");
+    const jpg = await gerarStory({ programa: "Tarde Pontal", inicio: "13:00", fim: "17:00" });
+    assert.ok(jpg.length > 20000 && jpg[0] === 0xff && jpg[1] === 0xd8); console.log("ok  arte do Story é JPG em pé");
+  }
+
   console.log("\nTODOS OS TESTES PASSARAM");
   process.exit(0);
 })().catch(e => { console.error("FALHOU:", e); process.exit(1); });

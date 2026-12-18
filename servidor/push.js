@@ -190,6 +190,6 @@ async function conferirNoticias(quando) {
 module.exports = {
   conferirNoticias, AVISO_NOTICIAS, _trocarNoticias: f => { buscarNoticias = f; },
   preparar, chavePublica, validarInscricao, limparProgramas, inscrever, sair, resumo,
-  enviarParaTodos, conferirProgramas,
+  enviarParaTodos, conferirProgramas, gradeAtual, DIAS,
   _trocarEnvio: f => { enviarUm = f; }
 };
