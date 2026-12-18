@@ -39,6 +39,14 @@ window.RADIO_CONTEUDO = {
       botao: "Falar no WhatsApp", link: "https://wa.me/5527996997278",
       cores: ["#2b2f8f", "#e5262b"], arte: "assets/anunciantes/ferro-velho-wf.jpg",
       ativo: true
+    },
+    {
+      id: "b-belezaebrilho", anunciante: "Beleza & Brilho",
+      titulo: "Até 10% de desconto em maquiagem",
+      texto: "Loja online de maquiagem",
+      botao: "Falar no WhatsApp", link: "https://wa.me/5527998188416",
+      cores: ["#e84999", "#f7c948"], arte: "assets/anunciantes/beleza-e-brilho.jpg",
+      ativo: true
     }
   ],
 
