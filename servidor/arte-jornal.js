@@ -172,45 +172,47 @@ async function gerarStory(p) {
   const SW = 1080, SH = 1920;
   const cv = createCanvas(SW, SH);
   const ctx = cv.getContext("2d");
+  // azul, laranja ou branco (o mesmo padrão dos posts da rádio), para os Stories não saírem todos iguais
+  const es = ESTILOS_RADIO[p.estilo] || ESTILOS_RADIO.azul;
   const fundo = ctx.createLinearGradient(0, 0, 0, SH);
-  fundo.addColorStop(0, "#0a3aae"); fundo.addColorStop(1, "#0d2056");
+  fundo.addColorStop(0, es.fundo[0]); fundo.addColorStop(1, es.fundo[1]);
   ctx.fillStyle = fundo; ctx.fillRect(0, 0, SW, SH);
   ctx.textBaseline = "top";
 
-  const logo = await loadImage(LOGO);
+  const logo = await logoVazada(p.estilo);
   const lw = 680, lh = Math.round(logo.height * lw / logo.width);
   ctx.drawImage(logo, (SW - lw) / 2, 300, lw, lh);
 
-  // selo laranja
+  // selo
   let y = 300 + lh + 150;
   ctx.font = "44px OpenSansExtra";
   const selo = String(p.chamada || "DAQUI A POUCO NO AR").toUpperCase();
   const sw = ctx.measureText(selo).width + 90;
-  ctx.fillStyle = "#f06a0c"; arredondado(ctx, (SW - sw) / 2, y, sw, 92, 46); ctx.fill();
-  ctx.fillStyle = "#fff"; ctx.fillText(selo, (SW - sw) / 2 + 45, y + 18);
+  ctx.fillStyle = es.selo; arredondado(ctx, (SW - sw) / 2, y, sw, 92, 46); ctx.fill();
+  ctx.fillStyle = es.seloTexto; ctx.fillText(selo, (SW - sw) / 2 + 45, y + 18);
   y += 92 + 70;
 
   // nome do programa (diminui até caber em 3 linhas)
   let tam = 118, linhas;
   do { ctx.font = tam + "px OpenSansExtra"; linhas = quebrar(ctx, p.programa, SW - 160); if (linhas.length <= 3) break; tam -= 6; } while (tam > 60);
-  ctx.fillStyle = "#fff";
+  ctx.fillStyle = es.titulo;
   for (const l of linhas) { ctx.fillText(l, (SW - ctx.measureText(l).width) / 2, y); y += Math.round(tam * 1.12); }
   y += 40;
 
   // horário
   const ini = horaBonita(p.inicio), fim = horaBonita(p.fim);
   const hora = ini && fim ? "das " + ini + " às " + fim : ini ? "às " + ini : "";
-  if (hora) { ctx.font = "64px OpenSansBold"; ctx.fillStyle = "#ffd23f"; ctx.fillText(hora, (SW - ctx.measureText(hora).width) / 2, y); }
+  if (hora) { ctx.font = "64px OpenSansBold"; ctx.fillStyle = es.destaque; ctx.fillText(hora, (SW - ctx.measureText(hora).width) / 2, y); }
 
   // onde ouvir
   const base = SH - 470;
-  ctx.font = "46px OpenSans"; ctx.fillStyle = "#fff";
+  ctx.font = "46px OpenSans"; ctx.fillStyle = es.texto;
   const l1 = "Ouça ao vivo no app e no site";
   ctx.fillText(l1, (SW - ctx.measureText(l1).width) / 2, base);
-  ctx.font = "54px OpenSansBold";
+  ctx.font = "54px OpenSansBold"; ctx.fillStyle = es.titulo;
   const l2 = "pontalfmlinhares.com.br";
   ctx.fillText(l2, (SW - ctx.measureText(l2).width) / 2, base + 72);
-  ctx.font = "40px OpenSansItalic"; ctx.fillStyle = "#ffd23f";
+  ctx.font = "40px OpenSansItalic"; ctx.fillStyle = es.destaque;
   const l3 = "link na bio";
   ctx.fillText(l3, (SW - ctx.measureText(l3).width) / 2, base + 150);
 
@@ -310,6 +312,21 @@ const ESTILOS_RADIO = {
   branco: { fundo: ["#ffffff", "#f3f5fa"], titulo: "#0d2056", texto: "#282830", destaque: "#f06a0c", selo: "#0a3aae", seloTexto: "#ffffff", logoFundo: "#0d2056" }
 };
 
+// logo vazada (sem caixa). No fundo branco, a frase branca "na sua sintonia." vira azul-escura, senão some.
+async function logoVazada(estilo) {
+  const logo = await loadImage(LOGO);
+  if (estilo !== "branco") return logo;
+  const c2 = createCanvas(logo.width, logo.height), x2 = c2.getContext("2d");
+  x2.drawImage(logo, 0, 0);
+  const corte = Math.floor(logo.height * 0.8); // a frase fica embaixo da faixa "LINHARES"
+  const img = x2.getImageData(0, corte, logo.width, logo.height - corte), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] > 40 && d[i] > 190 && d[i + 1] > 190 && d[i + 2] > 190) { d[i] = 13; d[i + 1] = 32; d[i + 2] = 86; }
+  }
+  x2.putImageData(img, 0, corte);
+  return c2;
+}
+
 async function gerarPostRadio(p) {
   const PW = 1080, PH = 1350, MX = 90;
   const es = ESTILOS_RADIO[p.estilo] || ESTILOS_RADIO.azul;
@@ -320,22 +337,9 @@ async function gerarPostRadio(p) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, PW, PH);
   ctx.textBaseline = "top";
 
-  // logo vazada (sem caixa). No fundo branco, a frase branca "na sua sintonia." vira azul-escura, senão some.
-  const logo = await loadImage(LOGO);
-  const lw = 360, lh = Math.round(logo.height * lw / logo.width);
+  const desenho = await logoVazada(p.estilo);
+  const lw = 360, lh = Math.round(desenho.height * lw / desenho.width);
   let ly = 70;
-  let desenho = logo;
-  if (p.estilo === "branco") {
-    const c2 = createCanvas(logo.width, logo.height), x2 = c2.getContext("2d");
-    x2.drawImage(logo, 0, 0);
-    const corte = Math.floor(logo.height * 0.8); // a frase fica embaixo da faixa "LINHARES"
-    const img = x2.getImageData(0, corte, logo.width, logo.height - corte), d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] > 40 && d[i] > 190 && d[i + 1] > 190 && d[i + 2] > 190) { d[i] = 13; d[i + 1] = 32; d[i + 2] = 86; }
-    }
-    x2.putImageData(img, 0, corte);
-    desenho = c2;
-  }
   ctx.drawImage(desenho, (PW - lw) / 2, ly, lw, lh); ly += lh;
   let y = ly + 60;
 

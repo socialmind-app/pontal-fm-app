@@ -519,10 +519,37 @@ app.post("/api/stories-programacao", rota(async (req, res) => {
     return { ok: r.ok, status: r.status, programa: prox.programa, imagem };
   }
   const dep = depStories(req);
+  // refazer=1: troca a arte dos Stories já agendados que ainda não saíram (só a equipe logada)
+  if (req.query.refazer === "1") { await exigirLogin(req); return await storiesProgramacao.rodar(dep, { refazer: true }); }
   if (req.query.esperar === "1") return await storiesProgramacao.rodar(dep);
   storiesProgramacao.rodar(dep).catch(e => console.error("[stories]", e.message));
   res.status(202);
   return { ok: true, recebido: true };
+}));
+
+// Story de chamada de uma reportagem já publicada no site (só a equipe logada).
+// { id, quando? } → arte do Story com a foto e o crédito da própria notícia, agendada (padrão: daqui a 12 min).
+app.post("/api/story-noticia", rota(async (req) => {
+  await exigirLogin(req);
+  const corpo = req.body || {};
+  const doc = await lerDocumento("conteudo");
+  const n = ((doc && doc.noticias) || []).find(x => x && x.id === String(corpo.id || ""));
+  if (!n) throw new Erro(404, "Notícia não encontrada.");
+  let foto = null;
+  const img = String(n.imagem || "");
+  try {
+    if (img.startsWith("data:")) foto = Buffer.from(img.split(",")[1], "base64");
+    else if (/^https:\/\//.test(img)) { const r = await fetch(img, { signal: AbortSignal.timeout(15000) }); if (r.ok) foto = Buffer.from(await r.arrayBuffer()); }
+  } catch (e) { foto = null; }
+  const m = /\n\s*Fotos?:\s*([^\n]+)\s*$/i.exec(String(n.texto || ""));
+  const cat = String(n.categoria || "");
+  const area = /linhares|regi/i.test(cat) ? "regiao" : /esp[ií]rito|estado|\bes\b/i.test(cat) ? "es" : "brasil";
+  const st = await arteJornal.gerarStoryNoticia({ area, titulo: n.titulo, foto, credito: foto && m ? m[1].trim() : "" });
+  const imagem = await guardarFotos("data:image/jpeg;base64," + Buffer.from(st).toString("base64"), enderecoPublico(req), { n: 0 });
+  let quando = corpo.quando ? new Date(corpo.quando) : new Date(Date.now() + 12 * 60000);
+  if (Number.isNaN(quando.getTime()) || quando.getTime() < Date.now() + 6 * 60000) quando = new Date(Date.now() + 12 * 60000);
+  const r = await upost.enviarStory({ id: n.id + "-st", imagem, quando, legenda: "Story: chamada da reportagem " + n.titulo });
+  return { ok: r.ok, status: r.status, titulo: n.titulo, quando: quando.toISOString(), imagem, comFoto: Boolean(foto) };
 }));
 
 // Posts da rádio planejados (aprovados pela Lorrana): gera as artes e manda para a Fila do Upost, agendados.

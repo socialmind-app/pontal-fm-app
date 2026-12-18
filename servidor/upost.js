@@ -100,13 +100,13 @@ async function enviarAgendada(n, arteUrl, quando, lerConfig, gravarConfig) {
 /** Story da programação ("Daqui a pouco no ar"): vai com a arte, agendado. */
 async function enviarStory(s) {
   if (!ligado()) return { ok: false, status: 0 };
-  return enviar({ id: s.id, legenda: s.legenda, imagem: s.imagem, agendarPara: s.quando.toISOString(), tipo: "STORY" });
+  return enviar({ id: s.id, legenda: s.legenda, imagem: s.imagem, agendarPara: s.quando.toISOString(), tipo: "STORY", ...(s.trocarArte ? { trocarArte: true } : {}) });
 }
 
 /** Post da rádio planejado (arte pronta, agendado para o dia e hora do plano). */
 async function enviarPost(s) {
   if (!ligado()) return { ok: false, status: 0 };
-  return enviar({ id: s.id, legenda: s.legenda, imagem: s.imagem, link: SITE + "/", agendarPara: s.quando.toISOString() });
+  return enviar({ id: s.id, legenda: s.legenda, imagem: s.imagem, link: SITE + "/", agendarPara: s.quando.toISOString(), origem: "radio" });
 }
 
 module.exports = { aoSalvar, enviarAgendada, enviarStory, enviarPost, legenda, ligado, chave, _trocarEnviar: f => { enviar = f; } };

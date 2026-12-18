@@ -378,7 +378,26 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     r = await pedir("POST", "/api/posts-radio", { lote: "dezembro" }, cracha); assert.equal(r.status, 200, JSON.stringify(r.corpo));
     assert.equal(r.corpo.total, 26); assert.equal(enviados.length, r.corpo.enviados);
     assert.ok(enviados.every(e => !e.tipo && /\/img\/[0-9a-f]{32}\.jpg$/.test(e.imagem) && e.agendarPara && !e.legenda.includes("#")));
+    assert.ok(enviados.every(e => e.origem === "radio"));
     console.log("ok  posts da rádio planejados vão para o Upost com arte, agendados (" + r.corpo.enviados + ")");
+  }
+
+  // ---- Stories: cores girando e refazer a arte dos já agendados ----
+  {
+    const sp = require("./stories-programacao");
+    const grade = { todos: [{ programa: "A", inicio: "08:00", fim: "11:00" }, { programa: "B", inicio: "11:00", fim: "13:00" }, { programa: "C", inicio: "13:00", fim: "17:00" }] };
+    const plano = sp.planejar(grade, new Date("2026-12-19T09:00:00Z"));
+    const cores = plano.map(s => s.estilo);
+    assert.ok(cores.every(c => ["azul", "laranja", "branco"].includes(c)));
+    for (let i = 1; i < plano.length; i++) if (plano[i].quando - plano[i - 1].quando < 864e5 / 2 && plano[i].id.slice(0, 11) === plano[i - 1].id.slice(0, 11)) assert.notEqual(cores[i], cores[i - 1]);
+    for (const c of ["azul", "laranja", "branco"]) {
+      const jpg = await require("./arte-jornal").gerarStory({ programa: "Pontal Teste", inicio: "08:00", fim: "11:00", estilo: c });
+      assert.ok(jpg.length > 20000);
+    }
+    const enviados = [];
+    srv.upost._trocarEnviar(async c => { enviados.push(c); return { ok: true, status: 200 }; });
+    r = await pedir("POST", "/api/stories-programacao?refazer=1", {}); assert.equal(r.status, 401);
+    console.log("ok  Stories em azul, laranja e branco, girando; refazer a arte pede login");
   }
 
   console.log("\nTODOS OS TESTES PASSARAM");
