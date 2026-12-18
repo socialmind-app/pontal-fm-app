@@ -12,6 +12,8 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@expo-google-fonts/open-sans": "^0.4.2",
+    "@napi-rs/canvas": "^1.2.1",
     "bcryptjs": "^3.0.3",
     "express": "^4.22.3",
     "pg": "^8.23.1",

@@ -269,6 +269,54 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     assert.equal(enviados.length, 2); assert.equal(enviados[1].id, "n400"); console.log("ok  se o Upost recusar, tenta de novo no próximo salvar");
   }
 
+  // ---- reportagem do dia (automática, às 8h) ----
+  {
+    const RD = require("./reportagem-do-dia");
+    const { createCanvas } = require("@napi-rs/canvas");
+    const cv = createCanvas(600, 400); const g2 = cv.getContext("2d"); g2.fillStyle = "#3a7"; g2.fillRect(0, 0, 600, 400);
+    for (let i = 0; i < 400; i += 7) { g2.fillStyle = "rgb(" + (i % 255) + ",80,140)"; g2.fillRect(i, i / 2, 90, 40); }
+    const fotoJpg = cv.encode ? await cv.encode("jpeg", 90) : null;
+    const agoraISO = new Date().toISOString();
+    const LISTA_D = JSON.stringify({ noticias: [
+      { titulo: "Polícia prende suspeito no Centro", resumo: "x", link: "https://jornal.test/policia", fonte: "A Gazeta", area: "regiao", data: agoraISO },
+      { titulo: "Festa no bairro", resumo: "x", link: "https://blog.test/festa", fonte: "Blog Qualquer", area: "regiao", data: agoraISO },
+      { titulo: "Notícia velha", resumo: "x", link: "https://jornal.test/velha", fonte: "A Gazeta", area: "regiao", data: "2020-01-01T10:00:00Z" },
+      { titulo: "Praça nova no Centro de Linhares", resumo: "Obra entregue.", link: "https://linhares.es.gov.br/praca", fonte: "linhares.es.gov.br", area: "regiao", data: agoraISO, imagem: "https://linhares.es.gov.br/foto-praca.jpg" }
+    ] });
+    const PAGINA = "<html><p>A prefeitura entregou a praça nova no Centro, com brinquedos e iluminação para as famílias.</p><p>A obra levou seis meses e foi feita com recursos do município, segundo a prefeitura.</p><figure><img src='x.jpg'><figcaption>Foto: Felipe Reis</figcaption></figure></html>";
+    R._trocar(async () => '{"titulo":"Centro de Linhares ganha praça nova","resumo":"A prefeitura entregou a obra.","texto":"A praça tem brinquedos.\\n\\nA obra levou seis meses."}',
+      async (url) => url.startsWith("https://pontalfmlinhares") ? LISTA_D : PAGINA);
+    RD._trocar(async (url, tipo) => {
+      if (url.startsWith("https://pontalfmlinhares")) return LISTA_D;
+      if (tipo === "bytes") return { bytes: Buffer.from(fotoJpg), tipo: "image/jpeg" };
+      return PAGINA;
+    });
+    const enviados = [];
+    srv.upost._trocarEnviar(async c => { enviados.push(c); return { ok: true, status: 201 }; });
+    r = await pedir("POST", "/api/reportagem-do-dia?esperar=1"); assert.equal(r.status, 401); console.log("ok  reportagem do dia não abre sem a chave ou o login");
+    r = await pedir("POST", "/api/reportagem-do-dia?esperar=1", {}, cracha); assert.equal(r.status, 200);
+    assert.equal(r.corpo.ok, true, JSON.stringify(r.corpo)); assert.equal(r.corpo.foto, true); assert.equal(r.corpo.fonte, "linhares.es.gov.br");
+    assert.equal(r.corpo.instagram, "agendada para as 12h");
+    const c2 = (await pedir("GET", "/api/conteudo")).corpo.conteudo;
+    const n0 = c2.noticias[0];
+    assert.equal(n0.titulo, "Centro de Linhares ganha praça nova"); assert.equal(n0.categoria, "Linhares");
+    assert.equal(n0.fonteLink, "https://linhares.es.gov.br/praca"); assert.match(n0.texto, /Foto: Felipe Reis\/Prefeitura de Linhares$/);
+    assert.match(n0.imagem, /\/img\/[0-9a-f]{32}\.jpg$/);
+    console.log("ok  escolhe a notícia boa (sem polícia, sem site desconhecido, sem notícia velha) e publica no site com foto e crédito");
+    const ult = enviados[enviados.length - 1];
+    assert.equal(ult.id, n0.id); assert.match(ult.imagem, /\/img\/[0-9a-f]{32}\.jpg$/); assert.notEqual(ult.imagem, n0.imagem);
+    assert.ok(ult.agendarPara && /T15:00:00\.000Z$/.test(ult.agendarPara)); assert.ok(!ult.legenda.includes("#"));
+    console.log("ok  manda a arte de jornal para o Upost, agendada para as 12h");
+    const arte = await fetch(ult.imagem.replace(/^https?:\/\/[^/]+/, base)); assert.equal(arte.headers.get("content-type"), "image/jpeg");
+    console.log("ok  a arte fica guardada no servidor");
+    r = await pedir("POST", "/api/reportagem-do-dia?esperar=1", {}, cracha); assert.equal(r.corpo.pulado, "já fez hoje"); console.log("ok  não faz duas no mesmo dia");
+    r = await pedir("POST", "/api/reportagem-do-dia?esperar=1&forcar=1", {}, cracha); assert.equal(r.corpo.pulado, "nenhuma notícia boa hoje"); console.log("ok  nunca usa a mesma notícia de novo");
+    const antes = enviados.length;
+    r = await pedir("PUT", "/api/conteudo", { conteudo: c2 }, cracha); await new Promise(x => setTimeout(x, 150));
+    assert.equal(enviados.length, antes); console.log("ok  salvar o painel depois não manda a reportagem do dia de novo como rascunho");
+    R._trocar(null, null);
+  }
+
   console.log("\nTODOS OS TESTES PASSARAM");
   process.exit(0);
 })().catch(e => { console.error("FALHOU:", e); process.exit(1); });

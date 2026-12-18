@@ -77,4 +77,24 @@ async function aoSalvar(noticias, lerConfig, gravarConfig) {
   return { enviadas };
 }
 
-module.exports = { aoSalvar, legenda, ligado, _trocarEnviar: f => { enviar = f; } };
+/**
+ * Reportagem do dia (automática): vai com a ARTE pronta e AGENDADA (o Upost publica sozinho no horário).
+ * Anota o id para o painel não mandar de novo como rascunho.
+ */
+async function enviarAgendada(n, arteUrl, quando, lerConfig, gravarConfig) {
+  if (!ligado()) return { ok: false, status: 0 };
+  const r = await enviar({
+    id: n.id,
+    legenda: legenda(n),
+    imagem: arteUrl,
+    link: SITE + "/n/" + n.id + ".html",
+    agendarPara: quando.toISOString()
+  });
+  let ja = null;
+  try { ja = JSON.parse((await lerConfig(CHAVE_ENVIADAS)) || "null"); } catch (e) { ja = null; }
+  if (Array.isArray(ja) && !ja.includes(n.id)) { ja.push(n.id); await gravarConfig(CHAVE_ENVIADAS, JSON.stringify(ja.slice(-500))); }
+  if (!r.ok) console.error("[upost] a Fila recusou a reportagem do dia", n.id, r.status);
+  return r;
+}
+
+module.exports = { aoSalvar, enviarAgendada, legenda, ligado, chave, _trocarEnviar: f => { enviar = f; } };

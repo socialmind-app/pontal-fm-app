@@ -19,6 +19,8 @@ const banco = require("./banco");
 const push = require("./push");
 const redacao = require("./redacao");
 const upost = require("./upost");
+const reportagemDoDia = require("./reportagem-do-dia");
+const arteJornal = require("./arte-jornal");
 
 const PORTA = process.env.PORT || 3000;
 const ADMINS = String(process.env.ADMIN_EMAILS || "").split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
@@ -474,6 +476,24 @@ app.post("/api/redacao", rota(async (req) => {
   if (!/^https:\/\//.test(link)) throw new Erro(400, "Escolha uma notícia da lista.");
   try { return await redacao.escrever(link); }
   catch (e) { if (e.status) throw new Erro(e.status, e.message); console.error("redacao:", e.message); throw new Erro(502, "A IA não respondeu agora. Tente de novo em instantes."); }
+}));
+
+// Reportagem do dia: o Upost chama às 8h (com a chave da ligação Rádio → Upost).
+// A equipe logada no painel também pode chamar para testar (?forcar=1 faz mesmo se já fez hoje).
+function chaveDoUpost(req) {
+  const certa = upost.chave();
+  const enviada = String(req.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (certa.length < 20 || enviada.length !== certa.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(enviada), Buffer.from(certa));
+}
+app.post("/api/reportagem-do-dia", rota(async (req, res) => {
+  let forcar = false;
+  if (!chaveDoUpost(req)) { await exigirLogin(req); forcar = req.query.forcar === "1"; }
+  const dep = { redacao, upost, arte: arteJornal, lerDocumento, gravarDocumento, lerConfig, gravarConfig, guardarFotos, base: enderecoPublico(req) };
+  if (req.query.esperar === "1") return await reportagemDoDia.rodar(dep, { forcar });
+  reportagemDoDia.rodar(dep, { forcar }).then(r => console.log("[reportagem do dia]", JSON.stringify(r))).catch(e => console.error("[reportagem do dia]", e.message));
+  res.status(202);
+  return { ok: true, recebido: true };
 }));
 
 app.get("/api/recados", rota(async (req, res) => {
