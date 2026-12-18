@@ -244,6 +244,31 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     assert.ok(!JSON.stringify(r.corpo).includes("whatsapp")); console.log("ok  link público mostra só totais, por anunciante");
   }
 
+  // ---- reportagem nova vai para a Fila do Upost ----
+  {
+    const enviados = [];
+    srv.upost._trocarEnviar(async c => { enviados.push(c); return { ok: true, status: 201 }; });
+    const espera = () => new Promise(r => setTimeout(r, 150));
+    const antiga = { id: "n100", titulo: "Antiga", resumo: "x", texto: "y" };
+    r = await pedir("PUT", "/api/conteudo", { conteudo: { banners: [], noticias: [antiga] } }, cracha); assert.equal(r.status, 200); await espera();
+    assert.equal(enviados.length, 0); console.log("ok  reportagens que já existiam não vão para o Upost");
+    const nova = { id: "n200", titulo: "Nova reportagem", resumo: "Resumo curto.", fonte: "Prefeitura", texto: "Texto.\nFoto: Prefeitura de Linhares.", imagem: "https://pontal-fm-servidor.onrender.com/img/abc.jpg" };
+    const exemplo = { id: "n300", titulo: "Exemplo", exemplo: true };
+    r = await pedir("PUT", "/api/conteudo", { conteudo: { banners: [], noticias: [nova, exemplo, antiga] } }, cracha); assert.equal(r.status, 200); await espera();
+    assert.equal(enviados.length, 1); assert.equal(enviados[0].id, "n200");
+    assert.equal(enviados[0].link, "https://pontalfmlinhares.com.br/n/n200.html");
+    assert.match(enviados[0].legenda, /^Nova reportagem\n\nResumo curto\./); assert.match(enviados[0].legenda, /Fonte: Prefeitura\nFoto: Prefeitura de Linhares$/);
+    assert.ok(!enviados[0].legenda.includes("#")); console.log("ok  reportagem nova vai uma vez, com legenda, fonte e crédito, sem hashtag");
+    r = await pedir("PUT", "/api/conteudo", { conteudo: { banners: [], noticias: [nova, antiga] } }, cracha); await espera();
+    assert.equal(enviados.length, 1); console.log("ok  salvar de novo não manda repetido");
+    srv.upost._trocarEnviar(async () => ({ ok: false, status: 409 }));
+    const outra = { id: "n400", titulo: "Outra" };
+    r = await pedir("PUT", "/api/conteudo", { conteudo: { banners: [], noticias: [outra, nova, antiga] } }, cracha); assert.equal(r.status, 200); await espera();
+    srv.upost._trocarEnviar(async c => { enviados.push(c); return { ok: true, status: 201 }; });
+    r = await pedir("PUT", "/api/conteudo", { conteudo: { banners: [], noticias: [outra, nova, antiga] } }, cracha); await espera();
+    assert.equal(enviados.length, 2); assert.equal(enviados[1].id, "n400"); console.log("ok  se o Upost recusar, tenta de novo no próximo salvar");
+  }
+
   console.log("\nTODOS OS TESTES PASSARAM");
   process.exit(0);
 })().catch(e => { console.error("FALHOU:", e); process.exit(1); });

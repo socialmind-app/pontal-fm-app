@@ -18,6 +18,7 @@ const bcrypt = require("bcryptjs");
 const banco = require("./banco");
 const push = require("./push");
 const redacao = require("./redacao");
+const upost = require("./upost");
 
 const PORTA = process.env.PORT || 3000;
 const ADMINS = String(process.env.ADMIN_EMAILS || "").split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
@@ -154,6 +155,8 @@ app.put("/api/conteudo", rota(async (req) => {
   const contagem = { n: 0 };
   const limpo = await guardarFotos(c, enderecoPublico(req), contagem);
   const atualizado = await gravarDocumento("conteudo", limpo, u.email);
+  // reportagem nova vai como rascunho para a Fila do Upost (sem esperar, para o painel não ficar lento)
+  upost.aoSalvar(limpo.noticias, lerConfig, gravarConfig).catch(e => console.error("[upost]", e.message));
   return { ok: true, conteudo: limpo, atualizado, fotos: contagem.n };
 }));
 
@@ -589,4 +592,4 @@ async function iniciar() {
   app.listen(PORTA, () => console.log("Servidor da Pontal FM na porta " + PORTA + (banco.local ? " (banco local de teste)" : "")));
 }
 if (require.main === module) iniciar().catch(e => { console.error(e); process.exit(1); });
-module.exports = { app, iniciar, push, redacao, _trocarConferirGoogle: f => { conferirGoogle = f; }, _zerarTentativas: () => tentativas.clear() };
+module.exports = { app, iniciar, push, redacao, upost, _trocarConferirGoogle: f => { conferirGoogle = f; }, _zerarTentativas: () => tentativas.clear() };
