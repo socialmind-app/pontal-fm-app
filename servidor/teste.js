@@ -325,7 +325,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     console.log("ok  escolhe a notícia boa (sem polícia, sem site desconhecido, sem notícia velha) e publica no site com foto e crédito");
     const ult = enviados.find(e => !e.tipo);
     const stCh = enviados.find(e => e.tipo === "STORY");
-    assert.equal(stCh.id, n0.id + "-st"); assert.match(stCh.imagem, /\/img\/[0-9a-f]{32}\.jpg$/); assert.ok(new Date(stCh.agendarPara) > new Date());
+    assert.equal(stCh.id, n0.id + "-st"); assert.match(stCh.imagem, /\/img\/[0-9a-f]{32}\.jpg$/); assert.ok(new Date(stCh.agendarPara) > new Date()); assert.ok(new Date(stCh.agendarPara) > new Date(ult.agendarPara) || new Date(ult.agendarPara) < new Date());
     console.log("ok  manda também o Story de chamada da reportagem");
     assert.equal(ult.id, n0.id); assert.match(ult.imagem, /\/img\/[0-9a-f]{32}\.jpg$/); assert.notEqual(ult.imagem, n0.imagem);
     assert.ok(ult.agendarPara && /T15:00:00\.000Z$/.test(ult.agendarPara)); assert.ok(!ult.legenda.includes("#"));

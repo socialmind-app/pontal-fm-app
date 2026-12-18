@@ -16,7 +16,7 @@
 const LISTA = "https://pontalfmlinhares.com.br/dados/noticias.json";
 const SITE = "https://pontalfmlinhares.com.br";
 const HORA_INSTAGRAM = 12; // 12h de Brasília (post no feed)
-const HORA_STORY = 9;       // 9h de Brasília (Story de chamada)
+const STORY_DEPOIS_MIN = 30; // Story de chamada 30 min DEPOIS do post (12h30), para levar ao link
 
 // fontes em que a rádio confia (as mesmas que o robô lê, sem sites desconhecidos)
 const CONFIAVEIS = /^(a gazeta|folha vit[oó]ria|tribuna online|es hoje|norte not[ií]cia|ag[eê]ncia brasil|linhares\.es\.gov\.br|brasil 61)$/i;
@@ -214,9 +214,9 @@ async function rodar(dep, opcoes) {
       const arteUrl = await dep.guardarFotos("data:image/jpeg;base64," + Buffer.from(jpg).toString("base64"), dep.base, contagem);
       const r = await dep.upost.enviarAgendada(publicada, arteUrl, meioDia(), dep.lerConfig, dep.gravarConfig);
       instagram = r.ok ? "agendada para as 12h" : "o Upost recusou (" + r.status + ")";
-      // Story de chamada às 9h (se já passou, daqui a 15 min)
+      // Story de chamada DEPOIS do post do feed (12h30); se já passou, daqui a 15 min
       try {
-        let quando = horaDeHoje(HORA_STORY);
+        let quando = new Date(meioDia().getTime() + STORY_DEPOIS_MIN * 60000);
         if (quando.getTime() < agora().getTime() + 10 * 60000) quando = new Date(agora().getTime() + 15 * 60000);
         const st = await dep.arte.gerarStoryNoticia({ area: n.area, titulo: publicada.titulo, foto: foto ? foto.bytes : null, credito: foto ? foto.credito : "" });
         const stUrl = await dep.guardarFotos("data:image/jpeg;base64," + Buffer.from(st).toString("base64"), dep.base, contagem);
