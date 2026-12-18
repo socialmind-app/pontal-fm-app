@@ -359,15 +359,38 @@
     var h = Math.round(min / 60); if (h < 24) return "há " + h + " h";
     var d = Math.round(h / 24); return d === 1 ? "ontem" : "há " + d + " dias";
   }
+  // as reportagens da Pontal vêm do servidor (o que o painel salvou), então aparecem na hora em que são publicadas.
+  // A página bonita n/<id>.html é feita pelo robô depois; enquanto ela não existe, o link abre a matéria no app.
+  var jornais = null, listaPaginas = null;
+  function reportagens() {
+    var comPagina = {};
+    ((listaPaginas && listaPaginas.noticias) || []).forEach(function (n) { comPagina[n.id] = n; });
+    var doServidor = ((conteudo && conteudo.noticias) || []).filter(function (n) {
+      return n && n.id && n.titulo && !n.exemplo;
+    });
+    var base = doServidor.length ? doServidor : ((listaPaginas && listaPaginas.noticias) || []);
+    return base.map(function (n) {
+      var pg = comPagina[n.id];
+      return {
+        titulo: n.titulo, imagem: n.imagem || (pg && pg.foto) || "", nossa: true,
+        link: pg ? "n/" + n.id + ".html" : "ouvinte.html#/noticia/" + encodeURIComponent(n.id),
+        quando: [n.categoria, n.data].filter(Boolean).join(" · ")
+      };
+    });
+  }
   function noticias() {
     var pega = function (u) { return fetch(u, { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
     Promise.all([pega("dados/noticias.json"), pega("n/lista.json")]).then(function (rs) {
-      var j = rs[0] || {};
+      jornais = rs[0] || {}; listaPaginas = rs[1];
+      desenharNoticias();
+    });
+  }
+  function desenharNoticias() {
+    if (!jornais) return;
+    (function () {
+      var j = jornais;
       var lista = (j && j.noticias) || [];
-      // matérias escritas pela Pontal: abrem a página completa no site
-      var nossas = ((rs[1] && rs[1].noticias) || []).map(function (n) {
-        return { titulo: n.titulo, imagem: n.foto, link: "n/" + n.id + ".html", nossa: true, quando: [n.categoria, n.data].filter(Boolean).join(" · ") };
-      });
+      var nossas = reportagens();
       if (!lista.length && !nossas.length) return;
       // destaque da página inicial: Linhares primeiro, sem as policiais
       var reg = lista.filter(function (n) { return n.area === "regiao" && !n.policial; });
@@ -394,7 +417,7 @@
       });
       $("newsNote").textContent = (j.fontes || []).length ? "Reportagens da Pontal e notícias de " + j.fontes.join(", ") + ". Atualizadas automaticamente." : "Reportagens da Pontal FM.";
       $("noticias").hidden = false;
-    }).catch(function () { /* sem notícias: a seção fica escondida */ });
+    })();
   }
 
   // ---------- instalar ----------
@@ -457,7 +480,7 @@
   setBotoes();
   banners();
   tiles();
-  window.PontalOnline.acompanhar(function (novo) { conteudo = novo; banners(); tiles(); });
+  window.PontalOnline.acompanhar(function (novo) { conteudo = novo; banners(); tiles(); desenharNoticias(); });
   pollMeta();
   noticias();
 })();
