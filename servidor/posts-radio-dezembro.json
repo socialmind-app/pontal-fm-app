@@ -1,0 +1,67 @@
+[
+  { "id": "pr-20261219-18", "quando": "2026-12-19T18:00:00-03:00", "arte": { "estilo": "laranja", "selo": "Hoje à noite", "titulo": "Serestão da Pontal", "linhas": ["das 19h às 21h"] },
+    "legenda": "Sábado à noite pede seresta. Hoje, das 19h às 21h, tem Serestão da Pontal, com aquelas músicas que a gente canta junto.\n\nOuça ao vivo no app ou no site da Pontal FM. O link está na bio." },
+
+  { "id": "pr-20261220-09", "quando": "2026-12-20T09:00:00-03:00", "arte": { "estilo": "azul", "selo": "Domingo na Pontal", "titulo": "Seu domingo com a Pontal", "linhas": [["8h", "Pontal Musical"], ["11h", "Forró Pontal"], ["15h", "Pontal Sampaxé"], ["19h", "Serestão da Pontal"]] },
+    "legenda": "Domingo é dia de casa cheia, almoço em família e rádio ligado. Hoje tem Pontal Musical de manhã, Forró Pontal das 11h às 15h, Sampaxé à tarde e Serestão à noite.\n\nQual desses é o seu preferido?" },
+  { "id": "pr-20261220-18", "quando": "2026-12-20T18:00:00-03:00", "arte": { "estilo": "branco", "selo": "Ouça onde estiver", "titulo": "A Pontal cabe no seu bolso", "linhas": ["Baixe o app da Pontal FM"] },
+    "legenda": "No carro, no trabalho, na praia ou em casa: com o app da Pontal FM você ouve a rádio onde estiver, lê as notícias de Linhares e manda seu recado.\n\nO link está na bio." },
+
+  { "id": "pr-20261221-09", "quando": "2026-12-21T09:00:00-03:00", "arte": { "estilo": "azul", "selo": "Hoje na Pontal", "titulo": "Sua segunda-feira com a Pontal", "linhas": [["8h", "Manhã Pontal"], ["11h", "Hora do Amado"], ["12h", "Pontal Notícias"], ["13h", "Tarde Pontal"]] },
+    "legenda": "Começou a semana! A Pontal te faz companhia o dia todo: Manhã Pontal até as 11h, Hora do Amado, Pontal Notícias ao meio-dia e Tarde Pontal até as 17h.\n\nBoa semana para você." },
+  { "id": "pr-20261221-18", "quando": "2026-12-21T18:00:00-03:00", "arte": { "estilo": "laranja", "selo": "Hoje à noite", "titulo": "Pontal Raiz Sertaneja", "linhas": ["das 19h às 21h"] },
+    "legenda": "Viola, saudade e moda boa. Hoje, das 19h às 21h, é hora do Pontal Raiz Sertaneja.\n\nOuça ao vivo no app ou no site. O link está na bio." },
+
+  { "id": "pr-20261222-09", "quando": "2026-12-22T09:00:00-03:00", "arte": { "estilo": "laranja", "selo": "Ao meio-dia", "titulo": "Pontal Notícias", "linhas": ["das 12h às 13h", "As notícias de Linhares e região"] },
+    "legenda": "Ao meio-dia, o Pontal Notícias traz o que está acontecendo em Linhares, no Espírito Santo e no Brasil.\n\nE as reportagens completas ficam no site e no app da Pontal. O link está na bio." },
+  { "id": "pr-20261222-18", "quando": "2026-12-22T18:00:00-03:00", "arte": { "estilo": "azul", "selo": "Fale com a Pontal", "titulo": "Mande seu recado", "linhas": ["Pelo app ou pelo site da Pontal FM"] },
+    "legenda": "Quer mandar um abraço, um parabéns ou um bom-dia para alguém? Deixe seu recado no app ou no site da Pontal FM.\n\nO link está na bio." },
+
+  { "id": "pr-20261223-09", "quando": "2026-12-23T09:00:00-03:00", "arte": { "estilo": "azul", "selo": "Hoje na Pontal", "titulo": "Sua quarta-feira com a Pontal", "linhas": [["13h", "Tarde Pontal"], ["17h", "Pontal Sampaxé"], ["19h", "Pontal Raiz Sertaneja"], ["21h", "Pontal Gospel Noite"]] },
+    "legenda": "Meio da semana e a Pontal segue com você. À tarde tem Tarde Pontal, no fim do dia tem Sampaxé, e à noite Raiz Sertaneja e Gospel Noite.\n\nOuça ao vivo no app ou no site." },
+
+  { "id": "pr-20261224-09", "quando": "2026-12-24T09:00:00-03:00", "arte": { "estilo": "laranja", "selo": "Véspera de Natal", "titulo": "A Pontal faz companhia nos preparativos", "linhas": ["Ouça enquanto arruma a ceia"] },
+    "legenda": "Véspera de Natal é correria: mercado, cozinha, casa arrumada, família chegando. Deixe a Pontal ligada e faça tudo com música boa.\n\nOuça no app ou no site. O link está na bio." },
+  { "id": "pr-20261224-18", "quando": "2026-12-24T18:00:00-03:00", "arte": { "estilo": "azul", "selo": "Feliz Natal", "titulo": "Um Natal cheio de paz para você e sua família", "linhas": ["Equipe Pontal FM"] },
+    "legenda": "Que esta noite seja de mesa farta, abraço apertado e gratidão. Feliz Natal, de toda a equipe da Pontal FM para você e sua família." },
+
+  { "id": "pr-20261225-09", "quando": "2026-12-25T09:00:00-03:00", "arte": { "estilo": "branco", "selo": "Feliz Natal", "titulo": "Obrigado por estar com a Pontal", "linhas": ["Hoje e o ano inteiro"] },
+    "legenda": "Feliz Natal, Linhares! Obrigado por ouvir, participar e fazer parte da Pontal FM. Esta rádio é feita para você." },
+  { "id": "pr-20261225-18", "quando": "2026-12-25T18:00:00-03:00", "arte": { "estilo": "laranja", "selo": "Ouça onde estiver", "titulo": "Viajando no feriado?", "linhas": ["Leve a Pontal com você no app"] },
+    "legenda": "Vai para a praia ou visitar a família? Com o app da Pontal FM, a rádio vai junto com você.\n\nO link está na bio." },
+
+  { "id": "pr-20261226-09", "quando": "2026-12-26T09:00:00-03:00", "arte": { "estilo": "azul", "selo": "Sábado na Pontal", "titulo": "Seu sábado com a Pontal", "linhas": [["8h", "Sabadaço Pontal"], ["13h", "Pontal Musical"], ["16h", "Pontal Chicleteiro"], ["19h", "Serestão da Pontal"]] },
+    "legenda": "Sábado tem Sabadaço Pontal até o meio-dia, Pontal Musical à tarde, Chicleteiro a partir das 16h e Serestão à noite.\n\nBom sábado para você!" },
+  { "id": "pr-20261226-18", "quando": "2026-12-26T18:00:00-03:00", "arte": { "estilo": "branco", "selo": "Para empresas de Linhares", "titulo": "Anuncie na Pontal FM", "linhas": ["Chame no direct"] },
+    "legenda": "Sua empresa quer ser lembrada por quem mora em Linhares? A Pontal está no carro, no trabalho e em casa de muita gente da cidade.\n\nChame no direct e a gente explica como anunciar." },
+
+  { "id": "pr-20261227-09", "quando": "2026-12-27T09:00:00-03:00", "arte": { "estilo": "laranja", "selo": "Hoje às 11h", "titulo": "Forró Pontal", "linhas": ["das 11h às 15h"] },
+    "legenda": "Domingo com forró é outra coisa. Hoje, das 11h às 15h, tem Forró Pontal para animar o almoço.\n\nOuça ao vivo no app ou no site. O link está na bio." },
+  { "id": "pr-20261227-18", "quando": "2026-12-27T18:00:00-03:00", "arte": { "estilo": "azul", "selo": "Hoje à noite", "titulo": "Pontal Gospel Noite", "linhas": ["das 21h às 23h"] },
+    "legenda": "Para fechar o domingo em paz: hoje, das 21h às 23h, tem Pontal Gospel Noite.\n\nOuça no app ou no site da Pontal FM." },
+
+  { "id": "pr-20261228-09", "quando": "2026-12-28T09:00:00-03:00", "arte": { "estilo": "azul", "selo": "No ar agora", "titulo": "Manhã Pontal", "linhas": ["das 8h às 11h"] },
+    "legenda": "Bom dia, Linhares! A Manhã Pontal está no ar até as 11h, com música e companhia para começar a semana.\n\nOuça ao vivo no app ou no site." },
+  { "id": "pr-20261228-18", "quando": "2026-12-28T18:00:00-03:00", "arte": { "estilo": "laranja", "selo": "Hoje à noite", "titulo": "Pontal Raiz Sertaneja", "linhas": ["das 19h às 21h"] },
+    "legenda": "Hoje tem moda de viola na Pontal. O Raiz Sertaneja começa às 19h.\n\nOuça ao vivo no app ou no site. O link está na bio." },
+
+  { "id": "pr-20261229-09", "quando": "2026-12-29T09:00:00-03:00", "arte": { "estilo": "laranja", "selo": "Hoje na Pontal", "titulo": "Sua terça-feira com a Pontal", "linhas": [["8h", "Manhã Pontal"], ["12h", "Pontal Notícias"], ["13h", "Tarde Pontal"], ["17h", "Pontal Sampaxé"]] },
+    "legenda": "Terça-feira com a Pontal: Manhã Pontal, as notícias do meio-dia, Tarde Pontal e Sampaxé no fim do dia.\n\nOuça ao vivo no app ou no site." },
+  { "id": "pr-20261229-18", "quando": "2026-12-29T18:00:00-03:00", "arte": { "estilo": "azul", "selo": "Fale com a Pontal", "titulo": "Um recado para quem você ama", "linhas": ["Mande pelo app ou pelo site"] },
+    "legenda": "Tem alguém especial para lembrar neste fim de ano? Mande seu recado pelo app ou pelo site da Pontal FM.\n\nO link está na bio." },
+
+  { "id": "pr-20261230-09", "quando": "2026-12-30T09:00:00-03:00", "arte": { "estilo": "azul", "selo": "Hoje à tarde", "titulo": "Tarde Pontal", "linhas": ["das 13h às 17h"] },
+    "legenda": "A tarde fica mais leve com a Pontal. Hoje, das 13h às 17h, tem Tarde Pontal.\n\nOuça ao vivo no app ou no site. O link está na bio." },
+  { "id": "pr-20261230-18", "quando": "2026-12-30T18:00:00-03:00", "arte": { "estilo": "branco", "selo": "Ouça onde estiver", "titulo": "No carro, no trabalho ou em casa", "linhas": ["A Pontal vai com você"] },
+    "legenda": "A Pontal FM toca no rádio, no app e no site. Escolha o seu jeito de ouvir.\n\nO link está na bio." },
+
+  { "id": "pr-20261231-09", "quando": "2026-12-31T09:00:00-03:00", "arte": { "estilo": "laranja", "selo": "Último dia do ano", "titulo": "Obrigado por 2026 com a Pontal", "linhas": ["Vem aí 2027"] },
+    "legenda": "Último dia do ano! Obrigado por cada música ouvida, cada recado e cada notícia lida com a gente em 2026." },
+  { "id": "pr-20261231-18", "quando": "2026-12-31T18:00:00-03:00", "arte": { "estilo": "azul", "selo": "Feliz Ano Novo", "titulo": "Um 2027 cheio de paz e conquistas", "linhas": ["Equipe Pontal FM"] },
+    "legenda": "Que 2027 chegue com saúde, trabalho e muita música boa. Feliz Ano Novo, de toda a equipe da Pontal FM!" },
+
+  { "id": "pr-20270101-09", "quando": "2027-01-01T09:00:00-03:00", "arte": { "estilo": "branco", "selo": "Feliz 2027", "titulo": "Começando o ano juntos", "linhas": ["A Pontal está com você"] },
+    "legenda": "Feliz 2027, Linhares! Que este ano seja de coisas boas para você e sua família. A Pontal segue com você o ano inteiro." },
+  { "id": "pr-20270101-18", "quando": "2027-01-01T18:00:00-03:00", "arte": { "estilo": "laranja", "selo": "Ouça onde estiver", "titulo": "Primeiro dia do ano com a Pontal", "linhas": ["No app e no site"] },
+    "legenda": "Primeiro dia do ano é dia de descanso e música boa. Deixe a Pontal ligada.\n\nOuça no app ou no site. O link está na bio." }
+]

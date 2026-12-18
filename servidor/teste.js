@@ -369,6 +369,18 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     assert.ok(jpg.length > 20000 && jpg[0] === 0xff && jpg[1] === 0xd8); console.log("ok  arte do Story é JPG em pé");
   }
 
+  // ---- posts da rádio planejados ----
+  {
+    const enviados = [];
+    srv.upost._trocarEnviar(async c => { enviados.push(c); return { ok: true, status: 201 }; });
+    r = await pedir("POST", "/api/posts-radio", { lote: "dezembro" }); assert.equal(r.status, 401);
+    r = await pedir("POST", "/api/posts-radio", { lote: "../segredo" }, cracha); assert.equal(r.status, 400);
+    r = await pedir("POST", "/api/posts-radio", { lote: "dezembro" }, cracha); assert.equal(r.status, 200, JSON.stringify(r.corpo));
+    assert.equal(r.corpo.total, 26); assert.equal(enviados.length, r.corpo.enviados);
+    assert.ok(enviados.every(e => !e.tipo && /\/img\/[0-9a-f]{32}\.jpg$/.test(e.imagem) && e.agendarPara && !e.legenda.includes("#")));
+    console.log("ok  posts da rádio planejados vão para o Upost com arte, agendados (" + r.corpo.enviados + ")");
+  }
+
   console.log("\nTODOS OS TESTES PASSARAM");
   process.exit(0);
 })().catch(e => { console.error("FALHOU:", e); process.exit(1); });

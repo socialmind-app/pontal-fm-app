@@ -297,3 +297,102 @@ async function gerarStoryNoticia(r) {
 }
 
 module.exports.gerarStoryNoticia = gerarStoryNoticia;
+
+// ---------------------------------------------------------------------
+//  Post da rádio no feed (1080×1350): selo, título grande e até 4 linhas
+//  (ex.: a programação do dia). Três fundos para o feed não ficar igual:
+//  azul, laranja e branco. Logo em cima, "onde ouvir" embaixo. Sem enfeite.
+//  p = { estilo: "azul"|"laranja"|"branco", selo, titulo, linhas: [[hora, texto]] | [texto], rodape? }
+// ---------------------------------------------------------------------
+const ESTILOS_RADIO = {
+  azul: { fundo: ["#0a3aae", "#0d2056"], titulo: "#ffffff", texto: "#ffffff", destaque: "#ffd23f", selo: "#f06a0c", seloTexto: "#ffffff", logoFundo: null },
+  laranja: { fundo: ["#f47a1f", "#e0560a"], titulo: "#ffffff", texto: "#ffffff", destaque: "#0d2056", selo: "#0d2056", seloTexto: "#ffffff", logoFundo: "#0d2056" },
+  branco: { fundo: ["#ffffff", "#f3f5fa"], titulo: "#0d2056", texto: "#282830", destaque: "#f06a0c", selo: "#0a3aae", seloTexto: "#ffffff", logoFundo: "#0d2056" }
+};
+
+async function gerarPostRadio(p) {
+  const PW = 1080, PH = 1350, MX = 90;
+  const es = ESTILOS_RADIO[p.estilo] || ESTILOS_RADIO.azul;
+  const cv = createCanvas(PW, PH);
+  const ctx = cv.getContext("2d");
+  const g = ctx.createLinearGradient(0, 0, 0, PH);
+  g.addColorStop(0, es.fundo[0]); g.addColorStop(1, es.fundo[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, PW, PH);
+  ctx.textBaseline = "top";
+
+  // logo vazada (sem caixa). No fundo branco, a frase branca "na sua sintonia." vira azul-escura, senão some.
+  const logo = await loadImage(LOGO);
+  const lw = 360, lh = Math.round(logo.height * lw / logo.width);
+  let ly = 70;
+  let desenho = logo;
+  if (p.estilo === "branco") {
+    const c2 = createCanvas(logo.width, logo.height), x2 = c2.getContext("2d");
+    x2.drawImage(logo, 0, 0);
+    const corte = Math.floor(logo.height * 0.8); // a frase fica embaixo da faixa "LINHARES"
+    const img = x2.getImageData(0, corte, logo.width, logo.height - corte), d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] > 40 && d[i] > 190 && d[i + 1] > 190 && d[i + 2] > 190) { d[i] = 13; d[i + 1] = 32; d[i + 2] = 86; }
+    }
+    x2.putImageData(img, 0, corte);
+    desenho = c2;
+  }
+  ctx.drawImage(desenho, (PW - lw) / 2, ly, lw, lh); ly += lh;
+  let y = ly + 60;
+
+  // selo
+  if (p.selo) {
+    ctx.font = "36px OpenSansExtra";
+    const s = String(p.selo).toUpperCase();
+    const sw = ctx.measureText(s).width + 70;
+    ctx.fillStyle = es.selo; arredondado(ctx, (PW - sw) / 2, y, sw, 74, 37); ctx.fill();
+    ctx.fillStyle = es.seloTexto; ctx.fillText(s, (PW - sw) / 2 + 35, y + 14);
+    y += 74 + 44;
+  }
+
+  const rodapeY = PH - 150;
+  const linhas = p.linhas || [];
+  const altLinhas = linhas.length * 74 + (linhas.length ? 30 : 0);
+
+  // título (diminui até caber)
+  let tam = 92, tl;
+  for (;;) {
+    ctx.font = tam + "px OpenSansExtra";
+    tl = quebrar(ctx, p.titulo, PW - 2 * MX);
+    const alt = tl.length * Math.round(tam * 1.1);
+    if ((tl.length <= 3 && y + alt + altLinhas <= rodapeY - 40) || tam <= 44) break;
+    tam -= 4;
+  }
+  const blocoAlt = tl.length * Math.round(tam * 1.1) + altLinhas;
+  y += Math.max(0, Math.round((rodapeY - 40 - y - blocoAlt) / 2));
+  ctx.fillStyle = es.titulo;
+  for (const l of tl) { ctx.fillText(l, (PW - ctx.measureText(l).width) / 2, y); y += Math.round(tam * 1.1); }
+  y += 30;
+
+  // linhas: [hora, texto] fica "hora  texto" com a hora destacada; texto simples fica centralizado
+  for (const ln of linhas) {
+    if (Array.isArray(ln)) {
+      ctx.font = "44px OpenSansExtra"; const h = ln[0]; const hw = ctx.measureText(h + "  ").width;
+      ctx.font = "44px OpenSans"; let tx = ln[1];
+      while (ctx.measureText(tx).width + hw > PW - 2 * MX && tx.length > 5) tx = tx.slice(0, -2);
+      const total = hw + ctx.measureText(tx).width, x0 = (PW - total) / 2;
+      ctx.font = "44px OpenSansExtra"; ctx.fillStyle = es.destaque; ctx.fillText(h, x0, y);
+      ctx.font = "44px OpenSans"; ctx.fillStyle = es.texto; ctx.fillText(tx, x0 + hw, y);
+    } else {
+      ctx.font = "46px OpenSansBold"; ctx.fillStyle = es.destaque;
+      ctx.fillText(ln, (PW - ctx.measureText(ln).width) / 2, y);
+    }
+    y += 74;
+  }
+
+  // onde ouvir
+  ctx.font = "34px OpenSans"; ctx.fillStyle = es.texto;
+  const r1 = p.rodape || "Ouça ao vivo no app e no site";
+  ctx.fillText(r1, (PW - ctx.measureText(r1).width) / 2, rodapeY);
+  ctx.font = "40px OpenSansBold"; ctx.fillStyle = es.titulo;
+  const r2 = "pontalfmlinhares.com.br";
+  ctx.fillText(r2, (PW - ctx.measureText(r2).width) / 2, rodapeY + 50);
+
+  return cv.encode("jpeg", 92);
+}
+
+module.exports.gerarPostRadio = gerarPostRadio;

@@ -14,6 +14,8 @@
 "use strict";
 const express = require("express");
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 const bcrypt = require("bcryptjs");
 const banco = require("./banco");
 const push = require("./push");
@@ -521,6 +523,27 @@ app.post("/api/stories-programacao", rota(async (req, res) => {
   storiesProgramacao.rodar(dep).catch(e => console.error("[stories]", e.message));
   res.status(202);
   return { ok: true, recebido: true };
+}));
+
+// Posts da rádio planejados (aprovados pela Lorrana): gera as artes e manda para a Fila do Upost, agendados.
+// Só a equipe logada. Lê o plano do arquivo (ex.: posts-radio-dezembro.json). Não repete (o Upost ignora id repetido).
+app.post("/api/posts-radio", rota(async (req) => {
+  await exigirLogin(req);
+  const lote = String((req.body || {}).lote || "");
+  if (!/^[a-z0-9-]{3,30}$/.test(lote)) throw new Erro(400, "Lote inválido.");
+  let plano;
+  try { plano = JSON.parse(fs.readFileSync(path.join(__dirname, "posts-radio-" + lote + ".json"), "utf8")); }
+  catch (e) { throw new Erro(404, "Esse lote não existe."); }
+  const base = enderecoPublico(req), resultado = [];
+  for (const p of plano) {
+    const quando = new Date(p.quando);
+    if (!(quando.getTime() > Date.now() + 15 * 60000)) { resultado.push({ id: p.id, pulado: "horário já passou" }); continue; }
+    const jpg = await arteJornal.gerarPostRadio(p.arte);
+    const imagem = await guardarFotos("data:image/jpeg;base64," + Buffer.from(jpg).toString("base64"), base, { n: 0 });
+    const r = await upost.enviarPost({ id: p.id, legenda: p.legenda, imagem, quando });
+    resultado.push({ id: p.id, ok: r.ok, status: r.status });
+  }
+  return { total: plano.length, enviados: resultado.filter(x => x.ok).length, resultado };
 }));
 
 app.get("/api/recados", rota(async (req, res) => {
