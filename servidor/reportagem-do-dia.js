@@ -15,7 +15,8 @@
 
 const LISTA = "https://pontalfmlinhares.com.br/dados/noticias.json";
 const SITE = "https://pontalfmlinhares.com.br";
-const HORA_INSTAGRAM = 12; // 12h de Brasília
+const HORA_INSTAGRAM = 12; // 12h de Brasília (post no feed)
+const HORA_STORY = 9;       // 9h de Brasília (Story de chamada)
 
 // fontes em que a rádio confia (as mesmas que o robô lê, sem sites desconhecidos)
 const CONFIAVEIS = /^(a gazeta|folha vit[oó]ria|tribuna online|es hoje|norte not[ií]cia|ag[eê]ncia brasil|linhares\.es\.gov\.br|brasil 61)$/i;
@@ -37,8 +38,9 @@ let agora = () => new Date();
 function hojeSP(d) { return (d || agora()).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
 function dataBR(d) { const [a, m, dia] = hojeSP(d).split("-"); return dia + "/" + m + "/" + a; }
 
-/** 12h de hoje em Brasília (Brasília não tem horário de verão: UTC-3). */
-function meioDia(d) { return new Date(hojeSP(d) + "T" + String(HORA_INSTAGRAM).padStart(2, "0") + ":00:00-03:00"); }
+/** Hora cheia de hoje em Brasília (Brasília não tem horário de verão: UTC-3). */
+function horaDeHoje(h, d) { return new Date(hojeSP(d) + "T" + String(h).padStart(2, "0") + ":00:00-03:00"); }
+function meioDia(d) { return horaDeHoje(HORA_INSTAGRAM, d); }
 
 function texto(html) {
   return String(html || "").replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")
@@ -156,6 +158,15 @@ async function rodar(dep, opcoes) {
       const arteUrl = await dep.guardarFotos("data:image/jpeg;base64," + Buffer.from(jpg).toString("base64"), dep.base, contagem);
       const r = await dep.upost.enviarAgendada(publicada, arteUrl, meioDia(), dep.lerConfig, dep.gravarConfig);
       instagram = r.ok ? "agendada para as 12h" : "o Upost recusou (" + r.status + ")";
+      // Story de chamada às 9h (se já passou, daqui a 15 min)
+      try {
+        let quando = horaDeHoje(HORA_STORY);
+        if (quando.getTime() < agora().getTime() + 10 * 60000) quando = new Date(agora().getTime() + 15 * 60000);
+        const st = await dep.arte.gerarStoryNoticia({ area: n.area, titulo: publicada.titulo, foto: foto ? foto.bytes : null, credito: foto ? foto.credito : "" });
+        const stUrl = await dep.guardarFotos("data:image/jpeg;base64," + Buffer.from(st).toString("base64"), dep.base, contagem);
+        const rs = await dep.upost.enviarStory({ id: id + "-st", imagem: stUrl, quando, legenda: "Story: chamada da reportagem " + publicada.titulo });
+        instagram += rs.ok ? " + Story de chamada" : " (Story recusado: " + rs.status + ")";
+      } catch (e) { console.error("[reportagem do dia] Story:", e.message); }
     }
     console.log("[reportagem do dia]", publicada.titulo, "|", n.fonte, "| foto:", foto ? foto.credito : "sem", "| Instagram:", instagram);
     return { ok: true, id, titulo: publicada.titulo, fonte: n.fonte, foto: Boolean(foto), instagram, uso: escrita.uso || null, link: SITE + "/n/" + id + ".html" };

@@ -218,3 +218,82 @@ async function gerarStory(p) {
 }
 
 module.exports.gerarStory = gerarStory;
+
+// ---------------------------------------------------------------------
+//  Story de chamada da reportagem (1080×1920): editoria, foto liberada
+//  (se houver, com crédito), título e "leia no site, link na bio".
+// ---------------------------------------------------------------------
+async function gerarStoryNoticia(r) {
+  const ed = EDITORIAS[r.area] || EDITORIAS.es;
+  const SW = 1080, SH = 1920, MX = 90;
+  const cv = createCanvas(SW, SH);
+  const ctx = cv.getContext("2d");
+  const fundo = ctx.createLinearGradient(0, 0, 0, SH);
+  fundo.addColorStop(0, "#0a3aae"); fundo.addColorStop(1, "#0d2056");
+  ctx.fillStyle = fundo; ctx.fillRect(0, 0, SW, SH);
+  ctx.textBaseline = "top";
+
+  const logo = await loadImage(LOGO);
+  const lw = 420, lh = Math.round(logo.height * lw / logo.width);
+  ctx.drawImage(logo, (SW - lw) / 2, 250, lw, lh);
+  let y = 250 + lh + 70;
+
+  // selo: "Nova reportagem · Linhares"
+  ctx.font = "40px OpenSansExtra";
+  const selo = "NOVA REPORTAGEM · " + ed.nome;
+  const sw = Math.min(SW - 2 * MX, ctx.measureText(selo).width + 80);
+  ctx.fillStyle = "#f06a0c"; arredondado(ctx, (SW - sw) / 2, y, sw, 84, 42); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.fillText(selo, (SW - ctx.measureText(selo).width) / 2, y + 16);
+  y += 84 + 60;
+
+  const base = SH - 470;
+  const livre = base - 70 - y; // espaço entre o selo e o "leia"
+
+  // título: mede antes, para a foto ocupar só o que sobra
+  const maxLinhas = r.foto ? 4 : 6;
+  let tam = r.foto ? 64 : 84, linhas, FH = 0;
+  for (;;) {
+    ctx.font = tam + "px OpenSansExtra";
+    linhas = quebrar(ctx, r.titulo, SW - 2 * MX);
+    const altT = linhas.length * Math.round(tam * 1.15);
+    FH = r.foto ? Math.min(620, livre - altT - 90) : 0;
+    if ((linhas.length <= maxLinhas && (!r.foto || FH >= 380) && altT <= livre) || tam <= 40) break;
+    tam -= 4;
+  }
+
+  // foto (só a liberada) com crédito
+  if (r.foto && FH > 200) {
+    const FW = SW - 2 * MX;
+    const img = await loadImage(r.foto);
+    const esc = Math.max(FW / img.width, FH / img.height);
+    const sw2 = FW / esc, sh2 = FH / esc;
+    ctx.save(); arredondado(ctx, MX, y, FW, FH, 24); ctx.clip();
+    ctx.drawImage(img, (img.width - sw2) / 2, (img.height - sh2) / 2, sw2, sh2, MX, y, FW, FH);
+    ctx.restore();
+    ctx.font = "26px OpenSansItalic"; ctx.fillStyle = "rgba(255,255,255,0.75)";
+    let c = "Foto: " + String(r.credito || "").replace(/^fotos?:\s*/i, "");
+    while (ctx.measureText(c).width > FW && c.length > 10) c = c.slice(0, -2);
+    ctx.fillText(c, MX, y + FH + 14);
+    y += FH + 80;
+  } else {
+    y += Math.max(0, Math.round((livre - linhas.length * Math.round(tam * 1.15)) / 2) - 20);
+  }
+
+  ctx.font = tam + "px OpenSansExtra"; ctx.fillStyle = "#fff";
+  for (const l of linhas) { ctx.fillText(l, MX, y); y += Math.round(tam * 1.15); }
+
+  // onde ler
+  ctx.font = "46px OpenSansBold"; ctx.fillStyle = "#ffd23f";
+  const l1 = "Leia a reportagem completa";
+  ctx.fillText(l1, (SW - ctx.measureText(l1).width) / 2, base);
+  ctx.font = "50px OpenSansBold"; ctx.fillStyle = "#fff";
+  const l2 = "pontalfmlinhares.com.br";
+  ctx.fillText(l2, (SW - ctx.measureText(l2).width) / 2, base + 72);
+  ctx.font = "40px OpenSansItalic"; ctx.fillStyle = "#ffd23f";
+  const l3 = "link na bio";
+  ctx.fillText(l3, (SW - ctx.measureText(l3).width) / 2, base + 148);
+
+  return cv.encode("jpeg", 90);
+}
+
+module.exports.gerarStoryNoticia = gerarStoryNoticia;
