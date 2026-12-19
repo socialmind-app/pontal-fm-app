@@ -53,11 +53,13 @@
   };
 
   // ---------- rádio ----------
+  var noAr = null;   // programa que está no ar agora (preenchido mais abaixo)
+  function rotH(s) { var p = String(s).split(":"); var h = p[0] === "24" ? 0 : +p[0]; return p[1] === "00" ? h + "h" : h + "h" + p[1]; }
   var au = $("mtAudio"), ico = $("mtIco"), som = $("mtSom"), tocando = false, musica = "";
   function mostrar() {
     ico.textContent = tocando ? "❚❚" : "▶";
     $("mtPlayer").classList.toggle("on", tocando);
-    som.textContent = tocando ? (musica ? "Tocando: " + musica : "Tocando agora") : "Toque para ouvir a rádio";
+    som.textContent = tocando ? (musica ? "Tocando: " + musica : "Tocando agora") : (noAr ? "No ar: " + noAr.programa + " · até " + rotH(noAr.fim) : "Toque para ouvir a rádio");
     var cv = $("mtOuvindo");
     if (cv) { cv.classList.toggle("on", tocando); $("mtOuvIco").textContent = tocando ? "❚❚" : "▶"; $("mtOuvTxt").textContent = tocando ? "Você está ouvindo a Pontal FM" : "Leia ouvindo a Pontal FM ao vivo"; }
   }
@@ -90,6 +92,113 @@
   function soltar() { EVENTOS.forEach(function (ev) { document.removeEventListener(ev, primeiro, true); }); }
   EVENTOS.forEach(function (ev) { document.addEventListener(ev, primeiro, true); });
   tocar().then(soltar, function () {});
+
+  // ---------- "No ar agora" e aviso quando o programa começa ----------
+  var RC = window.RADIO_CONFIG || {};
+  var grade = RC.programacao || null;
+  var DIAS = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+  function minutos(s) { var p = String(s || "").split(":"); return (+p[0]) * 60 + (+p[1] || 0); }
+  function agoraSP() {
+    var parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+    var get = function (t) { for (var i = 0; i < parts.length; i++) if (parts[i].type === t) return parts[i].value; return ""; };
+    return { dia: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday")), min: (parseInt(get("hour"), 10) % 24) * 60 + parseInt(get("minute"), 10) };
+  }
+  function atualizarNoAr() {
+    if (!grade) return;
+    var n = agoraSP(), lista = grade[DIAS[n.dia]] || grade.todos || [];
+    noAr = null;
+    for (var i = 0; i < lista.length; i++) {
+      var p = lista[i];
+      if (p && p.programa && n.min >= minutos(p.inicio) && n.min < minutos(p.fim)) { noAr = p; break; }
+    }
+    var linha = $("mtNoAr");
+    if (linha) {
+      linha.hidden = !noAr;
+      if (noAr) {
+        linha.innerHTML = "";
+        linha.appendChild(document.createElement("i"));
+        linha.appendChild(document.createTextNode("No ar agora"));
+        var nm = document.createElement("b"); nm.textContent = noAr.programa; linha.appendChild(nm);
+        var h = document.createElement("span"); h.textContent = "· " + rotH(noAr.inicio) + " às " + rotH(noAr.fim);
+        linha.appendChild(h);
+      }
+    }
+    mostrar(); desenharAviso();
+  }
+
+  // aviso no celular: usa a mesma lista do app (os dois juntos, no mesmo aparelho)
+  var AVISOS_KEY = "pontal-avisos-programas", API_AVISOS = String(RC.api || "").replace(/\/+$/, "") || API;
+  function avisosLista() { try { return JSON.parse(localStorage.getItem(AVISOS_KEY) || "[]"); } catch (e) { return []; } }
+  function guardarAvisos(l) { try { localStorage.setItem(AVISOS_KEY, JSON.stringify(l)); } catch (e) { /* cheio */ } }
+  var podeAvisar = ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window) && location.protocol === "https:";
+  function desenharAviso() {
+    var b = $("mtAviso");
+    if (!b) return;
+    if (!podeAvisar || !noAr || (window.Notification && Notification.permission === "denied")) { b.hidden = true; return; }
+    var on = avisosLista().indexOf(noAr.programa) > -1;
+    b.hidden = false;
+    b.classList.toggle("on", on);
+    b.textContent = on ? "🔔 Aviso ligado: te chamo quando o " + noAr.programa + " começar"
+      : "🔔 Me avise quando o " + noAr.programa + " começar";
+  }
+  function chaveBytes(b64) {
+    var pad = "=".repeat((4 - b64.length % 4) % 4);
+    var s = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    var out = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  function enviarInscricao(sub) {
+    return fetch(API_AVISOS + "/api/push/inscrever", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sub: sub.toJSON ? sub.toJSON() : sub, programas: avisosLista() })
+    }).then(function (r) { if (!r.ok) throw new Error("servidor"); });
+  }
+  function ativarAvisos() {
+    return Promise.resolve(Notification.requestPermission()).then(function (perm) {
+      if (perm !== "granted") throw "negado";
+      return navigator.serviceWorker.register("../sw.js", { scope: "../" }).then(function () {
+        return Promise.race([navigator.serviceWorker.ready, new Promise(function (_, n) { setTimeout(function () { n("demora"); }, 15000); })]);
+      });
+    }).then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (s) {
+        if (s) return s;
+        return fetch(API_AVISOS + "/api/push/chave").then(function (r) { return r.json(); }).then(function (j) {
+          if (!j || !j.chave) throw "servidor";
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBytes(j.chave) });
+        });
+      });
+    }).then(enviarInscricao);
+  }
+  if ($("mtAviso")) $("mtAviso").onclick = function (e) {
+    e.stopPropagation();
+    if (!noAr) return;
+    var nome = noAr.programa, lista = avisosLista(), b = $("mtAviso");
+    if (lista.indexOf(nome) > -1) {
+      guardarAvisos(lista.filter(function (x) { return x !== nome; })); desenharAviso();
+      navigator.serviceWorker.getRegistration("../").then(function (reg) { return reg && reg.pushManager.getSubscription(); })
+        .then(function (s) { if (s) return enviarInscricao(s); }).catch(function () {});
+      return;
+    }
+    lista.push(nome); guardarAvisos(lista);
+    b.textContent = "Ligando o aviso…";
+    ativarAvisos().then(function () {
+      desenharAviso();
+    }, function (er) {
+      guardarAvisos(avisosLista().filter(function (x) { return x !== nome; }));
+      desenharAviso();
+      b.hidden = false;
+      b.textContent = er === "negado" ? "Os avisos estão bloqueados neste celular." : "Não deu para ligar o aviso agora. Tente de novo.";
+    });
+  };
+
+  atualizarNoAr();
+  setInterval(atualizarNoAr, 60000);
+  // a programação editada no painel vale no lugar da que está no config.js
+  fetch(API + "/api/conteudo").then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    var p = d && d.conteudo && d.conteudo.programacao;
+    if (p && Array.isArray(p.todos) && p.todos.length) { grade = p; atualizarNoAr(); }
+  }).catch(function () {});
 
   // nome da música tocando (vinhetas, spots e chamadas não aparecem)
   function limpar(t) {
