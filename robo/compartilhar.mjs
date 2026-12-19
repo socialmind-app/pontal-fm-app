@@ -203,5 +203,15 @@ for (const n of todas) {
 }
 // lista para a página inicial do site mostrar as matérias da Pontal primeiro
 await writeFile("n/lista.json", JSON.stringify({ noticias: lista }));
+
+// mapa do site (sitemap) para o Google achar as matérias mais rápido
+const diaISO = (d) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(d || "")); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+const endereco = (loc, dia, freq, prio) => `  <url><loc>${esc(loc)}</loc>${dia ? `<lastmod>${dia}</lastmod>` : ""}<changefreq>${freq}</changefreq><priority>${prio}</priority></url>`;
+const enderecos = [
+  endereco(SITE + "/", "", "hourly", "1.0"),
+  endereco(SITE + "/ouvinte.html", "", "weekly", "0.5"),
+  ...lista.map((n) => endereco(`${SITE}/n/${n.id}.html`, diaISO(n.data), "weekly", "0.8")),
+];
+await writeFile("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${enderecos.join("\n")}\n</urlset>\n`);
 const feitas = lista.length;
 console.log(`compartilhar: ${feitas} página(s) de notícia criada(s)`);
