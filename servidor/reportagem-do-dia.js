@@ -25,7 +25,13 @@ const SENSIVEL = /pol[ií]cia|policial|pres[oa]s?\b|pris[aã]o|crime|criminos|as
 // crédito de foto que pode ir para o Instagram da rádio (órgão oficial / divulgação / licença aberta)
 const FOTO_LIBERADA = /prefeitura|governo|divulga[cç][aã]o|secom|secretaria|assessoria|c[aâ]mara|assembleia|ales\b|ag[eê]ncia brasil|tv brasil|pmes|pm\/es|corpo de bombeiros|cbmes|detran|incaper|iema|sesa|sedu|minist[eé]rio|pal[aá]cio/i;
 const FONTE_OFICIAL = { "linhares.es.gov.br": "Prefeitura de Linhares", "agência brasil": "Agência Brasil", "agencia brasil": "Agência Brasil" };
-const NAO_E_FOTO = /patrocin|modelo|banner|logo|publicidade|anuncio|anúncio|\.gif|\.svg/i;
+// não é notícia: horóscopo, tarot, simpatias, colunas de opinião e artigos (19/12: saiu "Tarot do sábado")
+const NAO_E_NOTICIA = /astrolog|hor[oó]scopo|tarot|\bsignos?\b|numerolog|simpatias?\b|\bzod[ií]ac/i;
+const LINK_NAO_E_NOTICIA = /\/(astrologia|horoscopo|colunas?|colunistas?|artigos?|opiniao)\//i;
+function eNoticia(n) {
+  return !NAO_E_NOTICIA.test(n.titulo + " " + (n.resumo || "")) && !LINK_NAO_E_NOTICIA.test(n.link || "");
+}
+const NAO_E_FOTO =/patrocin|modelo|banner|logo|publicidade|anuncio|anúncio|\.gif|\.svg/i;
 
 let baixar = async (url, tipo) => {
   const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; PontalFM/1.0)" }, signal: AbortSignal.timeout(25000) });
@@ -55,6 +61,7 @@ function candidatas(lista, usados, d) {
     .filter(n => n && n.link && n.titulo && /^https:\/\//.test(n.link))
     .filter(n => !n.policial && CONFIAVEIS.test(String(n.fonte || "").trim()))
     .filter(n => !SENSIVEL.test(n.titulo + " " + (n.resumo || "")))
+    .filter(eNoticia)
     .filter(n => !usados.has(n.link))
     .filter(n => { const t = Date.parse(n.data); return !isNaN(t) && t >= limite; })
     .sort((a, b) => (ordemArea[a.area] ?? 3) - (ordemArea[b.area] ?? 3) || Date.parse(b.data) - Date.parse(a.data));
@@ -160,7 +167,18 @@ async function rodar(dep, opcoes) {
     const jaNoSite = new Set((conteudo.noticias || []).map(n => n.fonteLink).filter(Boolean));
     const usadosSet = new Set(usados.concat([...jaNoSite]));
     const lista = JSON.parse(await baixar(LISTA + "?t=" + Date.now()));
-    const opcoesN = candidatas(lista, usadosSet);
+    // a equipe pode escolher a notícia (link) e trocar a reportagem de hoje (substituir = id da antiga)
+    const escolhida = opcoes && typeof opcoes.link === "string" ? opcoes.link : "";
+    let opcoesN;
+    if (escolhida) {
+      const achada = (lista.noticias || []).find(n => n && n.link === escolhida);
+      if (!achada || !achada.titulo || !CONFIAVEIS.test(String(achada.fonte || "").trim()) || achada.policial
+        || SENSIVEL.test(achada.titulo + " " + (achada.resumo || "")) || !eNoticia(achada)) return { pulado: "essa notícia não pode ser usada" };
+      if (jaNoSite.has(achada.link)) return { pulado: "essa notícia já está no site" };
+      opcoesN = [achada];
+    } else {
+      opcoesN = candidatas(lista, usadosSet);
+    }
     if (!opcoesN.length) return { pulado: "nenhuma notícia boa hoje" };
 
     // vai atrás das fotos: entre as 6 melhores, as que têm foto liberada vêm primeiro
@@ -195,8 +213,9 @@ async function rodar(dep, opcoes) {
       exemplo: false, automatica: true
     };
 
-    // 1) site e app
-    conteudo.noticias = [noticia].concat(conteudo.noticias || []);
+    // 1) site e app (se for troca, a reportagem antiga sai do site)
+    const substituir = opcoes && typeof opcoes.substituir === "string" ? opcoes.substituir : "";
+    conteudo.noticias = [noticia].concat((conteudo.noticias || []).filter(x => !(substituir && x && x.id === substituir && x.automatica)));
     const contagem = { n: 0 };
     const limpo = await dep.guardarFotos(conteudo, dep.base, contagem);
     await dep.gravarDocumento("conteudo", limpo, "reportagem-do-dia");
@@ -232,6 +251,6 @@ async function rodar(dep, opcoes) {
 }
 
 module.exports = {
-  rodar, candidatas, palavras, fotoLiberada, meioDia, SENSIVEL, FOTO_LIBERADA,
+  rodar, candidatas, eNoticia, palavras, fotoLiberada, meioDia, SENSIVEL, FOTO_LIBERADA,
   _trocar(b, a) { if (b) baixar = b; if (a) agora = a; feedCache = null; }
 };

@@ -334,6 +334,46 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     console.log("ok  a arte fica guardada no servidor");
     r = await pedir("POST", "/api/reportagem-do-dia?esperar=1", {}, cracha); assert.equal(r.corpo.pulado, "já fez hoje"); console.log("ok  não faz duas no mesmo dia");
     r = await pedir("POST", "/api/reportagem-do-dia?esperar=1&forcar=1", {}, cracha); assert.equal(r.corpo.pulado, "nenhuma notícia boa hoje"); console.log("ok  nunca usa a mesma notícia de novo");
+    // horóscopo, tarot e coluna de opinião não são notícia
+    {
+      const d = new Date().toISOString();
+      const l = { noticias: [
+        { titulo: "Tarot do sábado: cartas indicam revisão", resumo: "Previsão para os 12 signos", link: "https://www.agazeta.com.br/hz/astrologia/tarot-1", fonte: "A Gazeta", area: "es", data: d },
+        { titulo: "Lula 4: expectativas", resumo: "x", link: "https://www.agazeta.com.br/colunas/fulano/lula-4", fonte: "A Gazeta", area: "es", data: d },
+        { titulo: "Espetáculo de Natal em Linhares", resumo: "x", link: "https://nortenoticia.com.br/natal", fonte: "Norte Notícia", area: "regiao", data: d }
+      ] };
+      assert.deepEqual(RD.candidatas(l, new Set()).map(n => n.link), ["https://nortenoticia.com.br/natal"]);
+      console.log("ok  horóscopo, tarot e coluna de opinião não viram reportagem do dia");
+    }
+    // a equipe troca a reportagem de hoje por uma notícia escolhida, e a antiga sai do site
+    {
+      const LISTA_T = JSON.stringify({ noticias: JSON.parse(LISTA_D).noticias.concat([
+        { titulo: "Tarot do dia", resumo: "Signos", link: "https://www.agazeta.com.br/hz/astrologia/tarot-2", fonte: "A Gazeta", area: "es", data: agoraISO },
+        { titulo: "Natal na praça de Linhares", resumo: "Espetáculo no fim de semana.", link: "https://nortenoticia.com.br/natal-praca", fonte: "Norte Notícia", area: "regiao", data: agoraISO }
+      ]) });
+      R._trocar(async () => '{"titulo":"Natal na praça de Linhares","resumo":"Espetáculo no fim de semana.","texto":"Haverá espetáculo."}',
+        async (url) => url.startsWith("https://pontalfmlinhares") ? LISTA_T : PAGINA);
+      RD._trocar(async (url, tipo) => {
+        if (url.startsWith("https://pontalfmlinhares")) return LISTA_T;
+        if (tipo === "bytes") return { bytes: Buffer.from(fotoJpg), tipo: "image/jpeg" };
+        return PAGINA;
+      });
+      r = await pedir("POST", "/api/reportagem-do-dia?esperar=1", { link: "https://www.agazeta.com.br/hz/astrologia/tarot-2" }, cracha);
+      assert.equal(r.corpo.pulado, "essa notícia não pode ser usada");
+      const antiga = (await pedir("GET", "/api/conteudo")).corpo.conteudo.noticias[0].id;
+      r = await pedir("POST", "/api/reportagem-do-dia?esperar=1", { link: "https://nortenoticia.com.br/natal-praca", substituir: antiga }, cracha);
+      assert.equal(r.corpo.ok, true, JSON.stringify(r.corpo)); assert.equal(r.corpo.fonte, "Norte Notícia");
+      const ns = (await pedir("GET", "/api/conteudo")).corpo.conteudo.noticias;
+      assert.equal(ns[0].fonteLink, "https://nortenoticia.com.br/natal-praca"); assert.ok(!ns.some(x => x.id === antiga));
+      r = await pedir("POST", "/api/reportagem-do-dia", { link: "https://nortenoticia.com.br/natal-praca" }); assert.equal(r.status, 401);
+      console.log("ok  a equipe troca a reportagem de hoje pela notícia escolhida e a antiga sai do site");
+      RD._trocar(async (url, tipo) => {
+        if (url.startsWith("https://pontalfmlinhares")) return LISTA_D;
+        if (tipo === "bytes") return { bytes: Buffer.from(fotoJpg), tipo: "image/jpeg" };
+        return PAGINA;
+      });
+      c2.noticias = ns;
+    }
     const antes = enviados.length;
     r = await pedir("PUT", "/api/conteudo", { conteudo: c2 }, cracha); await new Promise(x => setTimeout(x, 150));
     assert.equal(enviados.length, antes); console.log("ok  salvar o painel depois não manda a reportagem do dia de novo como rascunho");

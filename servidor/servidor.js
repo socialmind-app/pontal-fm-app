@@ -490,10 +490,17 @@ function chaveDoUpost(req) {
   return crypto.timingSafeEqual(Buffer.from(enviada), Buffer.from(certa));
 }
 app.post("/api/reportagem-do-dia", rota(async (req, res) => {
-  let forcar = false;
-  if (!chaveDoUpost(req)) { await exigirLogin(req); forcar = req.query.forcar === "1"; }
+  let forcar = false, link = "", substituir = "";
+  if (!chaveDoUpost(req)) {
+    await exigirLogin(req); forcar = req.query.forcar === "1";
+    // trocar a reportagem de hoje por uma notícia escolhida pela equipe: { link, substituir }
+    const corpo = req.body || {};
+    if (typeof corpo.link === "string" && /^https:\/\//.test(corpo.link)) { link = corpo.link.slice(0, 400); forcar = true; }
+    if (typeof corpo.substituir === "string" && /^n\d{6,20}$/.test(corpo.substituir)) substituir = corpo.substituir;
+  }
   const dep = { redacao, upost, arte: arteJornal, lerDocumento, gravarDocumento, lerConfig, gravarConfig, guardarFotos, base: enderecoPublico(req) };
-  if (req.query.esperar === "1") return await reportagemDoDia.rodar(dep, { forcar });
+  if (req.query.esperar === "1") return await reportagemDoDia.rodar(dep, { forcar, link, substituir });
+  if (link) throw new Erro(400, "Para escolher a notícia, use ?esperar=1.");
   reportagemDoDia.rodar(dep, { forcar }).then(r => console.log("[reportagem do dia]", JSON.stringify(r))).catch(e => console.error("[reportagem do dia]", e.message));
   // no mesmo toque das 8h, agenda os Stories da programação das próximas horas
   storiesProgramacao.rodar(depStories(req)).catch(e => console.error("[stories]", e.message));
