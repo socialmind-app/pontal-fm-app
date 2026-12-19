@@ -339,9 +339,14 @@
     idx = Math.round(wrap.scrollLeft / (b.offsetWidth + 16));
     Array.prototype.forEach.call(dots.children, function (d, i) { d.className = i === idx ? "on" : ""; });
   }, { passive: true });
-  wrap.addEventListener("pointerenter", function () { parado = true; });
-  wrap.addEventListener("pointerleave", function () { parado = false; });
-  wrap.addEventListener("touchstart", function () { parado = true; }, { passive: true });
+  // no computador para enquanto o mouse está em cima; no celular, para só enquanto o dedo mexe e volta a passar depois de 6 s
+  var voltar = null;
+  function pausar(ms) { parado = true; clearTimeout(voltar); if (ms) voltar = setTimeout(function () { parado = false; }, ms); }
+  wrap.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") pausar(0); });
+  wrap.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") { clearTimeout(voltar); parado = false; } });
+  wrap.addEventListener("touchstart", function () { pausar(0); }, { passive: true });
+  wrap.addEventListener("touchend", function () { pausar(6000); }, { passive: true });
+  wrap.addEventListener("touchcancel", function () { pausar(6000); }, { passive: true });
   window.addEventListener("resize", atualizaDots);
   setInterval(function () {
     var n = paginas();

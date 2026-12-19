@@ -73,7 +73,9 @@ h1, h2, h3, h4 { margin: 0; line-height: 1.12; letter-spacing: -.02em; }
 .menu a:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
 
 /* ---------- hero ---------- */
-.hero { position: relative; overflow: hidden; padding: 72px 0 88px; }
+/* o Safari do iPhone deixava as luzes do fundo empurrarem a página para o lado */
+html, body { max-width: 100%; overflow-x: clip; }
+.hero { position: relative; overflow: hidden; padding: 72px 0 88px; contain: paint; isolation: isolate; }
 .glow { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; pointer-events: none; }
 .g1 { width: 560px; height: 560px; background: var(--brand); top: -180px; right: -120px; }
 .g2 { width: 420px; height: 420px; background: var(--orange-2); bottom: -260px; left: -140px; opacity: .3; }
