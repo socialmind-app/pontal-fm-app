@@ -141,7 +141,7 @@
 
     if (R.lidas && R.lidas.length) {
       var s4 = secao("Reportagens mais lidas", null), ol = el("ol", "rl-lista");
-      R.lidas.forEach(function (n) { var li = el("li"); li.appendChild(el("span", null, n.titulo)); li.appendChild(el("em", null, nf.format(n.leituras) + (n.leituras === 1 ? " leitura" : " leituras"))); ol.appendChild(li); });
+      R.lidas.forEach(function (n) { var li = el("li"); li.appendChild(el("span", null, n.titulo)); li.appendChild(el("em", null, nf.format(n.leituras) + (n.leituras === 1 ? " leitura" : " leituras") + (n.ouviram ? " · " + nf.format(n.ouviram) + " ouviram a rádio" : ""))); ol.appendChild(li); });
       s4.appendChild(ol);
     }
     if (!R.anunciante) anuncios();

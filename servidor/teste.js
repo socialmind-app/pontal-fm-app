@@ -230,6 +230,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     assert.equal(await mandar2({ v: "visitante0002", e: "anuncio", p: "/b/b1" }), 200);
     assert.equal(await mandar2({ v: "visitante0002", e: "clique", p: "/b/b1" }), 200);
     assert.equal(await mandar2({ v: "visitante0002", e: "ver", p: "/n/n1" }), 200);
+    assert.equal(await mandar2({ v: "visitante0002", e: "play", p: "/n/n1" }), 200);
     r = await pedir("GET", "/api/relatorio"); assert.equal(r.status, 401); console.log("ok  relatório só com senha");
     r = await pedir("GET", "/api/relatorio?dias=7", null, cracha); assert.equal(r.status, 200);
     const b1 = r.corpo.banners.find(x => x.id === "b1");

@@ -337,9 +337,10 @@ async function relatorio(diasPedido, bannerId) {
   const porDia = await um(`SELECT to_char((criado AT TIME ZONE '${FUSO}')::date, 'YYYY-MM-DD') AS dia, count(DISTINCT visitante)::int AS pessoas
     FROM visitas WHERE evento IN ('ver', 'play') AND criado > ${desde} GROUP BY 1 ORDER BY 1`);
   const titulos = {}; (K.noticias || []).forEach(n => { if (n && n.id) titulos[n.id] = n.titulo || ""; });
-  const lidas = (await um(`SELECT substring(pagina from 4) AS id, count(*)::int AS n FROM visitas
-      WHERE evento = 'ver' AND pagina LIKE '/n/%' AND criado > ${desde} GROUP BY 1 ORDER BY 2 DESC LIMIT 12`))
-    .filter(x => titulos[x.id]).slice(0, 5).map(x => ({ titulo: titulos[x.id], leituras: x.n }));
+  const lidas = (await um(`SELECT substring(pagina from 4) AS id, count(*) FILTER (WHERE evento = 'ver')::int AS n,
+      count(*) FILTER (WHERE evento = 'play')::int AS ouviram FROM visitas
+      WHERE evento IN ('ver', 'play') AND pagina LIKE '/n/%' AND criado > ${desde} GROUP BY 1 ORDER BY 2 DESC LIMIT 12`))
+    .filter(x => titulos[x.id]).slice(0, 5).map(x => ({ titulo: titulos[x.id], leituras: x.n, ouviram: x.ouviram }));
   const nomes = {}; (K.banners || []).forEach(b => { if (b && b.id) nomes[b.id] = b.anunciante || b.titulo || "Anunciante"; });
   let banners = (await um(`SELECT substring(pagina from 4) AS id,
       count(*) FILTER (WHERE evento = 'anuncio')::int AS vezes,

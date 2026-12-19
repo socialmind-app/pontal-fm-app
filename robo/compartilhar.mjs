@@ -120,7 +120,7 @@ function pagina(n, foto, outras, anuncios, desloca) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${url}">
 <link rel="icon" type="image/png" href="../assets/icon-192.png">
-<link rel="stylesheet" href="../materia.css?v=5">
+<link rel="stylesheet" href="../materia.css?v=6">
 </head>
 <body>
 <header class="mt-topo">
@@ -138,6 +138,7 @@ function pagina(n, foto, outras, anuncios, desloca) {
     <p class="mt-meta">${esc([n.categoria, n.data].filter(Boolean).join(" · "))}</p>
     <h1>${esc(titulo)}</h1>
     <p class="mt-lead">${esc(resumo)}</p>
+    <button type="button" class="mt-ouvindo" id="mtOuvindo"><span class="mt-ouv-ico" id="mtOuvIco">▶</span><span id="mtOuvTxt">Leia ouvindo a Pontal FM ao vivo</span></button>
     ${foto !== LOGO ? `<img class="mt-foto" src="${esc(foto)}" alt="">` : ""}
     ${pub(0)}
     <div class="mt-texto">
@@ -179,7 +180,7 @@ ${texto}
 </div>
 <audio id="mtAudio" preload="none"></audio>
 
-<script src="../materia.js?v=4" data-id="${esc(n.id)}" data-url="${esc(url)}"></script>
+<script src="../materia.js?v=5" data-id="${esc(n.id)}" data-url="${esc(url)}"></script>
 </body>
 </html>
 `;

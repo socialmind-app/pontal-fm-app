@@ -58,6 +58,8 @@
     ico.textContent = tocando ? "❚❚" : "▶";
     $("mtPlayer").classList.toggle("on", tocando);
     som.textContent = tocando ? (musica ? "Tocando: " + musica : "Tocando agora") : "Toque para ouvir a rádio";
+    var cv = $("mtOuvindo");
+    if (cv) { cv.classList.toggle("on", tocando); $("mtOuvIco").textContent = tocando ? "❚❚" : "▶"; $("mtOuvTxt").textContent = tocando ? "Você está ouvindo a Pontal FM" : "Leia ouvindo a Pontal FM ao vivo"; }
   }
   var pedindo = false;
   function tocar() {
@@ -70,14 +72,19 @@
       function (er) { pedindo = false; mostrar(); throw er; });
   }
   function parar() { au.pause(); au.removeAttribute("src"); au.load(); tocando = false; mostrar(); }
-  au.addEventListener("playing", function () { tocando = true; mostrar(); });
+  var contouPlay = false;   // quem leu a matéria e ligou a rádio (conta 1 vez por página aberta)
+  au.addEventListener("playing", function () {
+    tocando = true; mostrar();
+    if (!contouPlay && ID) { contouPlay = true; contar("play", "/n/" + String(ID).replace(/[^\w-]/g, "")); }
+  });
   au.addEventListener("error", function () { if (au.getAttribute("src")) { tocando = false; som.textContent = "Não conectou. Toque para tentar de novo"; } });
+  if ($("mtOuvindo")) $("mtOuvindo").onclick = function (e) { e.stopPropagation(); if (tocando) parar(); else tocar().catch(function () {}); };
   $("mtPlay").onclick = function (e) { e.stopPropagation(); if (tocando) parar(); else tocar().catch(function () {}); };
   // celular só libera o som num toque completo (quando o dedo sai da tela): tenta a cada toque até conseguir
   var EVENTOS = ["touchend", "click", "keydown"];
   function primeiro(e) {
     if (tocando || pedindo) return;
-    if (e && e.target && e.target.closest && e.target.closest("#mtPlay")) return;   // o botão cuida dele mesmo
+    if (e && e.target && e.target.closest && (e.target.closest("#mtPlay") || e.target.closest("#mtOuvindo"))) return;   // o botão cuida dele mesmo
     tocar().then(soltar, function () {});
   }
   function soltar() { EVENTOS.forEach(function (ev) { document.removeEventListener(ev, primeiro, true); }); }
