@@ -65,6 +65,17 @@ const linkar = (s) => s
   .replace(/(^|[\s(])(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)])/gi, (m, a, u) => `${a}<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const P = (p) => `<p>${linkar(esc(p)).replace(/\n/g, "<br>")}</p>`;
 const ZAP_RADIO = "5527996956874";
+const diaISO = (d) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(d || "")); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+// "selo" de notícia (NewsArticle): ajuda o Google a mostrar a matéria como notícia
+function seloNoticia(n, titulo, resumo, foto, url) {
+  const dia = diaISO(n.data);
+  const j = { "@context": "https://schema.org", "@type": "NewsArticle", headline: String(titulo).slice(0, 110), description: resumo,
+    image: [foto], mainEntityOfPage: url, inLanguage: "pt-BR", articleSection: n.categoria || undefined,
+    datePublished: dia ? dia + "T08:00:00-03:00" : undefined,
+    author: { "@type": "Organization", name: "Pontal FM Linhares", url: SITE + "/" },
+    publisher: { "@type": "Organization", name: "Pontal FM Linhares", logo: { "@type": "ImageObject", url: SITE + "/assets/icon-512.png" } } };
+  return JSON.stringify(j).replace(/</g, "\\u003c");
+}
 
 // espaço de publicidade: banner de um anunciante do painel ou o convite "Anuncie aqui"
 function publicidade(b) {
@@ -101,7 +112,7 @@ function pagina(n, foto, outras, anuncios, desloca) {
   const fonte = n.fonte
     ? `<p class="mt-fonte">Fonte: ${/^https?:\/\//.test(n.fonteLink || "") ? `<a href="${esc(n.fonteLink)}" target="_blank" rel="noopener">${esc(n.fonte)}</a>` : esc(n.fonte)}</p>` : "";
   const mais = outras.length ? `<section class="mt-mais"><h2>Mais notícias da Pontal</h2>${outras.map((o) =>
-    `<a href="${esc(o.id)}.html">${mini(o)}<span>${esc(o.titulo)}<small>${esc([o.categoria, o.data].filter(Boolean).join(" · "))}</small></span></a>`).join("")}</section>` : "";
+    `<a href="${esc(o.id)}.html">${mini(o)}<span>${esc(o.titulo)}<small>${esc([o.categoria, o.data].filter(Boolean).join(" · "))}</small></span></a>`).join("")}<p class="mt-todas"><a href="../noticias.html">Ver todas as notícias da Pontal ›</a></p></section>` : "";
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -120,7 +131,12 @@ function pagina(n, foto, outras, anuncios, desloca) {
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="${url}">
 <link rel="icon" type="image/png" href="../assets/icon-192.png">
-<link rel="stylesheet" href="../materia.css?v=7">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../assets/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pontal FM">
+<script type="application/ld+json">${seloNoticia(n, titulo, resumo, foto, url)}</script>
+<link rel="stylesheet" href="../materia.css?v=8">
 </head>
 <body>
 <header class="mt-topo">
@@ -150,6 +166,10 @@ ${texto}
     <div class="mt-acoes">
       <a class="mt-btn mt-zap" href="${esc(zap)}" target="_blank" rel="noopener">Mandar no WhatsApp</a>
       <button class="mt-btn" type="button" id="mtCopiar">Copiar link</button>
+    </div>
+    <div class="mt-cards">
+      <a class="mt-card" href="https://wa.me/${ZAP_RADIO}?text=${encodeURIComponent("Olá, Pontal FM! Quero pedir uma música: ")}" target="_blank" rel="noopener"><span class="mt-card-ic">🎵</span><span><b>Peça sua música</b><small>Mande o pedido no WhatsApp da rádio e ouça tocar ao vivo.</small></span></a>
+      <button class="mt-card" type="button" id="mtInstalar" hidden><span class="mt-card-ic">📲</span><span><b>Tenha a Pontal no seu celular</b><small id="mtInstTxt">Instale o app de graça e ouça com um toque.</small></span></button>
     </div>
   </article>
   ${pub(2)}
@@ -183,7 +203,7 @@ ${texto}
 <audio id="mtAudio" preload="none"></audio>
 
 <script src="../config.js"></script>
-<script src="../materia.js?v=6" data-id="${esc(n.id)}" data-url="${esc(url)}"></script>
+<script src="../materia.js?v=7" data-id="${esc(n.id)}" data-url="${esc(url)}"></script>
 </body>
 </html>
 `;
@@ -208,11 +228,57 @@ for (const n of todas) {
 // lista para a página inicial do site mostrar as matérias da Pontal primeiro
 await writeFile("n/lista.json", JSON.stringify({ noticias: lista }));
 
+// página com todas as notícias da Pontal (o Google e o ouvinte acham tudo num lugar só)
+const itens = todas.map((n) => {
+  const f = fotos[n.id];
+  return `<a href="n/${esc(n.id)}.html"><img src="${esc(f)}" alt="" loading="lazy"${f === LOGO ? ' class="mt-logo"' : ""}><span>${esc(n.titulo)}<small>${esc([n.categoria, n.data].filter(Boolean).join(" · "))}</small></span></a>`;
+}).join("\n    ");
+await writeFile("noticias.html", `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notícias de Linhares · Pontal FM Linhares</title>
+<meta name="description" content="Todas as reportagens da Pontal FM sobre Linhares, o Espírito Santo e o Brasil.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pontal FM Linhares">
+<meta property="og:title" content="Notícias de Linhares · Pontal FM">
+<meta property="og:description" content="Todas as reportagens da Pontal FM sobre Linhares, o Espírito Santo e o Brasil.">
+<meta property="og:image" content="${LOGO}">
+<meta property="og:url" content="${SITE}/noticias.html">
+<link rel="canonical" href="${SITE}/noticias.html">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="materia.css?v=8">
+</head>
+<body>
+<header class="mt-topo">
+  <div class="mt-larg mt-topo-in">
+    <a class="mt-marca" href="./" aria-label="Pontal FM Linhares, início">
+      <img src="assets/icon-192.png" alt="" width="38" height="38">
+      <span><b>Pontal FM</b><small>Linhares · ES</small></span>
+    </a>
+    <a class="mt-ouvir" href="./">Ouvir ao vivo</a>
+  </div>
+</header>
+<main class="mt-larg mt">
+  <h1>Notícias de Linhares</h1>
+  <p class="mt-lead">Todas as reportagens da Pontal FM, da mais nova para a mais antiga.</p>
+  <section class="mt-mais">
+    ${itens}
+  </section>
+  <footer class="mt-rodape">© Pontal FM Linhares · na sua sintonia.</footer>
+</main>
+</body>
+</html>
+`);
+
 // mapa do site (sitemap) para o Google achar as matérias mais rápido
-const diaISO = (d) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(d || "")); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
 const endereco = (loc, dia, freq, prio) => `  <url><loc>${esc(loc)}</loc>${dia ? `<lastmod>${dia}</lastmod>` : ""}<changefreq>${freq}</changefreq><priority>${prio}</priority></url>`;
 const enderecos = [
   endereco(SITE + "/", "", "hourly", "1.0"),
+  endereco(SITE + "/noticias.html", "", "hourly", "0.9"),
   endereco(SITE + "/ouvinte.html", "", "weekly", "0.5"),
   ...lista.map((n) => endereco(`${SITE}/n/${n.id}.html`, diaISO(n.data), "weekly", "0.8")),
 ];

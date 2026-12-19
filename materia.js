@@ -200,6 +200,28 @@
     if (p && Array.isArray(p.todos) && p.todos.length) { grade = p; atualizarNoAr(); }
   }).catch(function () {});
 
+  // ---------- convite para instalar o app (some para quem já instalou) ----------
+  (function () {
+    var inst = $("mtInstalar");
+    if (!inst) return;
+    var instalado = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+    if (instalado) return;
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var pedido = null;
+    if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("../sw.js", { scope: "../" }).catch(function () {});
+    if (ios) {
+      inst.hidden = false;
+      inst.onclick = function () { $("mtInstTxt").textContent = "No Safari, toque em Compartilhar (o quadrado com a seta) e depois em “Adicionar à Tela de Início”."; inst.classList.add("on"); };
+    }
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); pedido = e; inst.hidden = false; });
+    window.addEventListener("appinstalled", function () { inst.hidden = true; });
+    if (!ios) inst.onclick = function () {
+      if (!pedido) return;
+      pedido.prompt();
+      pedido.userChoice.then(function (r) { pedido = null; if (r && r.outcome === "accepted") inst.hidden = true; });
+    };
+  })();
+
   // nome da música tocando (vinhetas, spots e chamadas não aparecem)
   function limpar(t) {
     t = String(t || "").replace(/(\.(mp3|mpeg|mpga|m4a|wav))+$/i, "").replace(/_/g, " ")

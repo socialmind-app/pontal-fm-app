@@ -84,3 +84,14 @@ img { max-width: 100%; display: block; }
 .mt-mais a { display: flex !important; align-items: center; gap: 12px; }
 .mt-mais a span { min-width: 0; }
 .mt-texto a { color: var(--azul); font-weight: 700; text-underline-offset: 3px; word-break: break-word; }
+
+/* peça sua música e instalar o app */
+.mt-cards { display: grid; gap: 10px; margin: 18px 0 8px; }
+.mt-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 1px solid var(--linha); border-radius: 16px; background: #fff; color: var(--texto); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.mt-card[hidden] { display: none; }
+.mt-card-ic { flex: none; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; background: #fff3ea; }
+.mt-card b { display: block; font-size: 16px; }
+.mt-card small { display: block; color: var(--texto-2); font-size: 14px; margin-top: 2px; }
+.mt-card.on { border-color: var(--laranja); }
+.mt-todas { margin: 16px 0 0; }
+.mt-todas a { display: inline !important; border: 0 !important; padding: 0 !important; color: var(--azul) !important; }
