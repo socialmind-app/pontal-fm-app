@@ -5,8 +5,9 @@
 //      e NUNCA notícia policial ou de tragédia;
 //   2. a IA (Claude) escreve com as palavras da Pontal e cita a fonte;
 //   3. publica no site e no app (vira a primeira das Notícias da Pontal);
-//   4. monta a arte de jornal (foto só se for de órgão oficial / divulgação,
-//      sempre com o crédito; senão a arte sai só com o texto);
+//   4. monta a arte de jornal com a foto (só de órgão oficial / divulgação,
+//      sempre com o crédito). Desde 20/12 (pedido da Lorrana): SEM FOTO NÃO SAI.
+//      Procura foto em até 15 notícias; se nenhuma tiver, não publica no dia;
 //   5. manda para o Upost já AGENDADA para sair no Instagram às 12h.
 //  Quem acorda o servidor às 8h é o Upost (POST /api/reportagem-do-dia).
 //  Não repete no mesmo dia e nunca usa a mesma notícia duas vezes.
@@ -21,7 +22,7 @@ const STORY_DEPOIS_MIN = 30; // Story de chamada 30 min DEPOIS do post (12h30), 
 // fontes em que a rádio confia (as mesmas que o robô lê, sem sites desconhecidos)
 const CONFIAVEIS = /^(a gazeta|folha vit[oó]ria|tribuna online|es hoje|norte not[ií]cia|ag[eê]ncia brasil|linhares\.es\.gov\.br|brasil 61)$/i;
 // nada de polícia, crime, acidente ou morte: na dúvida, fica de fora
-const SENSIVEL = /pol[ií]cia|policial|pres[oa]s?\b|pris[aã]o|crime|criminos|assassin|homic[ií]d|latroc|mort[eoa]s?\b|morre|morreu|óbito|obito|tiro|baleado|disparo|tr[aá]fico|drogas?\b|maconha|coca[ií]na|roubo|furto|assalt|estupro|abuso|apreend|suspeit|delegacia|esfaque|facada|agress|viol[eê]ncia|acidente|batida|capot|atropel|v[ií]tima|corpo encontrado|desaparecid|sequestr|feminic|golpe|fraude|investiga|operação|operacao|mandado/i;
+const SENSIVEL = /pol[ií]cia|policial|pres[oa]s?\b|pris[aã]o|crime|criminos|assassin|homic[ií]d|latroc|mort[eoa]s?\b|morre|morreu|óbito|obito|tiro|baleado|disparo|tr[aá]fico|drogas?\b|maconha|coca[ií]na|roubo|furto|assalt|estupro|abuso|apreend|suspeit|delegacia|esfaque|facada|agress|viol[eê]ncia|acidente|batida|capot|atropel|v[ií]tima|corpo encontrado|corpo .{0,40}encontrad|decomposi|inc[eê]ndio|explos|desaparecid|sequestr|feminic|golpe|fraude|investiga|operação|operacao|mandado/i;
 // crédito de foto que pode ir para o Instagram da rádio (órgão oficial / divulgação / licença aberta)
 const FOTO_LIBERADA = /prefeitura|governo|divulga[cç][aã]o|secom|secretaria|assessoria|c[aâ]mara|assembleia|ales\b|ag[eê]ncia brasil|tv brasil|pmes|pm\/es|corpo de bombeiros|cbmes|detran|incaper|iema|sesa|sedu|minist[eé]rio|pal[aá]cio/i;
 const FONTE_OFICIAL = { "linhares.es.gov.br": "Prefeitura de Linhares", "agência brasil": "Agência Brasil", "agencia brasil": "Agência Brasil" };
@@ -31,6 +32,7 @@ const LINK_NAO_E_NOTICIA = /\/(astrologia|horoscopo|colunas?|colunistas?|artigos
 function eNoticia(n) {
   return !NAO_E_NOTICIA.test(n.titulo + " " + (n.resumo || "")) && !LINK_NAO_E_NOTICIA.test(n.link || "");
 }
+const PROCURAR_FOTO = 15; // em quantas notícias o robô procura foto liberada
 const NAO_E_FOTO =/patrocin|modelo|banner|logo|publicidade|anuncio|anúncio|\.gif|\.svg/i;
 
 let baixar = async (url, tipo) => {
@@ -128,12 +130,17 @@ async function fotoDaMateria(n) {
     } catch (e) { /* sem feed */ }
   }
   // o crédito termina no fim da legenda (a próxima marcação do HTML)
-  const m = /fotos?\s*:\s*([^<|•"]{3,90})</i.exec(pagina.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&"));
-  let credito = m ? m[1].split(/\s{2,}|\s[–-]\s|\.\s/)[0].trim() : "";
-  if (credito.length > 70) credito = credito.slice(0, 70).replace(/\s+\S*$/, "");
+  // os sites escrevem "Foto:", "Fotos:", "Crédito:" ou "Imagem:"; olha todos e fica com o primeiro liberado
+  const limpa = pagina.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+  const achados = [...limpa.matchAll(/(?:fotos?|cr[eé]ditos?|imagem)\s*:\s*([^<|•"]{3,90})</gi)].map(m => {
+    let c = m[1].split(/\s{2,}|\.\s/)[0].trim();
+    if (c.length > 70) c = c.slice(0, 70).replace(/\s+\S*$/, "");
+    return c;
+  }).filter(Boolean);
   // site oficial (Prefeitura, Agência Brasil): a foto é do próprio órgão
   const dono = FONTE_OFICIAL[String(n.fonte || "").toLowerCase()];
-  if (credito && dono && !FOTO_LIBERADA.test(credito)) credito += "/" + dono;
+  let credito = achados.find(c => FOTO_LIBERADA.test(c)) || "";
+  if (!credito && dono && achados[0]) credito = achados[0] + "/" + dono;
   if (!credito || !FOTO_LIBERADA.test(credito)) return null;
   try {
     const f = await baixar(n.imagem, "bytes");
@@ -176,18 +183,21 @@ async function rodar(dep, opcoes) {
         || SENSIVEL.test(achada.titulo + " " + (achada.resumo || "")) || !eNoticia(achada)) return { pulado: "essa notícia não pode ser usada" };
       if (jaNoSite.has(achada.link)) return { pulado: "essa notícia já está no site" };
       opcoesN = [achada];
+      if (!(await fotoLiberada(achada).catch(() => null))) return { pulado: "essa notícia não tem foto liberada" };
     } else {
       opcoesN = candidatas(lista, usadosSet);
     }
     if (!opcoesN.length) return { pulado: "nenhuma notícia boa hoje" };
 
-    // vai atrás das fotos: entre as 6 melhores, as que têm foto liberada vêm primeiro
+    // vai atrás das fotos nas melhores notícias: só entra notícia COM foto liberada (sem foto não sai)
     const fotos = new Map();
-    for (const c of opcoesN.slice(0, 6)) {
+    for (const c of opcoesN.slice(0, PROCURAR_FOTO)) {
       const f = await fotoLiberada(c).catch(() => null);
       if (f) fotos.set(c.link, f);
+      if (fotos.size >= 3) break; // 3 com foto já bastam (a IA tenta até 3)
     }
-    const ordem = opcoesN.slice(0, 6).filter(c => fotos.has(c.link)).concat(opcoesN.filter(c => !fotos.has(c.link)));
+    const ordem = opcoesN.filter(c => fotos.has(c.link));
+    if (!ordem.length) { console.log("[reportagem do dia] nenhuma notícia com foto liberada hoje; não publica sem foto"); return { pulado: "nenhuma notícia com foto liberada hoje" }; }
 
     // tenta até 3 notícias (a IA pode falhar ou a matéria pode estar fora do ar)
     let n = null, escrita = null;
