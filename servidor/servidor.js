@@ -24,6 +24,7 @@ const upost = require("./upost");
 const reportagemDoDia = require("./reportagem-do-dia");
 const arteJornal = require("./arte-jornal");
 const storiesProgramacao = require("./stories-programacao");
+const roboSite = require("./robo-site");
 
 const PORTA = process.env.PORT || 3000;
 const ADMINS = String(process.env.ADMIN_EMAILS || "").split(/[,;\s]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
@@ -128,6 +129,11 @@ async function lerDocumento(chave) {
   return (await banco.query("SELECT dados, atualizado, autor FROM documentos WHERE chave = $1", [chave])).rows[0] || null;
 }
 async function gravarDocumento(chave, dados, autor) {
+  // notícias mudaram? acorda o robô que monta a página branca de notícias
+  if (chave === "conteudo") {
+    const antes = await lerDocumento("conteudo").catch(() => null);
+    roboSite.aoGravar(antes && antes.dados, dados);
+  }
   const r = (await banco.query(
     `INSERT INTO documentos (chave, dados, atualizado, autor) VALUES ($1, $2, now(), $3)
      ON CONFLICT (chave) DO UPDATE SET dados = EXCLUDED.dados, atualizado = now(), autor = EXCLUDED.autor
