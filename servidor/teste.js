@@ -363,6 +363,12 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
       assert.equal((await RD.comPrefeitura({ noticias: [{ link: "x" }] })).noticias.length, 1);
       console.log("ok  a reportagem do dia lê o site da Prefeitura na hora (sem edital, sem notícia velha, sem repetir)");
     }
+    {
+      const h = (x) => new Date(Date.now() - x * 3600000).toISOString();
+      const l = { noticias: [["velha", 20], ["nova", 3]].map(([k, x]) => ({ titulo: "Notícia " + k, resumo: "x", link: "https://nortenoticia.com.br/" + k, fonte: "Norte Notícia", area: "regiao", data: h(x) })) };
+      assert.deepEqual(RD.candidatas(l, new Set()).map(n => n.titulo), ["Notícia nova"]);
+      console.log("ok  notícia com mais de 15 horas não sai");
+    }
     // foto da Prefeitura: usa a cópia do nosso site quando a página deles não mostra a foto
     {
       RD._trocar(async (url, tipo) => {

@@ -34,6 +34,7 @@ const LINK_NAO_E_NOTICIA = /\/(astrologia|horoscopo|colunas?|colunistas?|artigos
 function eNoticia(n) {
   return !NAO_E_NOTICIA.test(n.titulo + " " + (n.resumo || "")) && !LINK_NAO_E_NOTICIA.test(n.link || "");
 }
+const HORAS_NOVA = 15; // "notícia velha não" (Lorrana, 24/12): só o que saiu nas últimas 15 horas
 const SITE_POR_DIA = 6; // máximo de notícias só para o site, além da reportagem das 8h
 const PROCURAR_FOTO = 15; // em quantas notícias o robô procura foto liberada
 const NAO_E_FOTO =/patrocin|modelo|banner|logo|publicidade|anuncio|anúncio|\.gif|\.svg/i;
@@ -60,7 +61,7 @@ function texto(html) {
 
 /** As notícias que podem virar a reportagem do dia, da melhor para a pior. */
 function candidatas(lista, usados, d) {
-  const limite = (d || agora()).getTime() - 30 * 60 * 60 * 1000;
+  const limite = (d || agora()).getTime() - HORAS_NOVA * 60 * 60 * 1000;
   const ordemArea = { regiao: 0, es: 1, brasil: 2 };
   return (lista.noticias || [])
     .filter(n => n && n.link && n.titulo && /^https:\/\//.test(n.link))
@@ -142,12 +143,14 @@ async function fotoLiberada(n) {
 async function fotoDaMateria(n) {
   // Prefeitura: o crédito já vem do feed; usa a cópia guardada pelo robô ou, senão, a original
   if (n.credito && FOTO_LIBERADA.test(n.credito) && /^https:\/\/linhares\.es\.gov\.br\//.test(n.link)) {
+    n.semFoto = "";
     for (const url of [n.fotoPontal, n.imagem]) {
       if (!url || !/^https:\/\/(pontalfmlinhares\.com\.br|linhares\.es\.gov\.br)\//.test(url)) continue;
       try {
         const f = await baixar(url, "bytes");
         if (/^image\/(jpeg|png)/.test(f.tipo) && f.bytes.length >= 5000 && f.bytes.length <= 3 * 1024 * 1024) return { bytes: f.bytes, tipo: f.tipo.split(";")[0], credito: n.credito };
-      } catch (e) { /* tenta a próxima */ }
+        n.semFoto += "[" + url.slice(8, 28) + ": " + f.tipo + " " + f.bytes.length + "]";
+      } catch (e) { n.semFoto += "[" + url.slice(8, 28) + ": " + e.message + "]"; }
     }
   }
   if (!n.imagem || NAO_E_FOTO.test(n.imagem)) { n.semFoto = "sem imagem"; return null; }
@@ -205,17 +208,24 @@ let rodando = false;
  */
 async function rodar(dep, opcoes) {
   const forcar = Boolean(opcoes && opcoes.forcar);
-  const soSite = Boolean(opcoes && opcoes.soSite);
+  let soSite = Boolean(opcoes && opcoes.soSite);
+  let segundaChance = false;
   if (rodando) return { pulado: "já está rodando" };
   const hoje = hojeSP();
   const horaAgora = Number(agora().toLocaleString("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }));
+  // a reportagem da manhã não achou notícia boa? às 10h tenta de novo (ainda dá tempo do Instagram das 12h)
+  if (soSite && !forcar && horaAgora >= 9 && horaAgora < 12 && (await dep.lerConfig("auto_dia")) === hoje) {
+    const d = await dep.lerDocumento("conteudo");
+    const jaSaiu = ((d && d.dados && d.dados.noticias) || []).some(n => n && n.automatica && !n.soSite && n.data === dataBR());
+    if (!jaSaiu) { soSite = false; segundaChance = true; }
+  }
   let doSite = { dia: hoje, n: 0, hora: -1 };
   if (soSite) {
     try { const g = JSON.parse((await dep.lerConfig("auto_site")) || "null"); if (g && g.dia === hoje) doSite = g; } catch (e) { /* começa do zero */ }
     if (doSite.n >= SITE_POR_DIA) return { pulado: "já publicou o máximo de notícias no site hoje" };
     if (!forcar && doSite.hora === horaAgora) return { pulado: "já olhou nesta hora" };
   }
-  if (!soSite && !forcar && (await dep.lerConfig("auto_dia")) === hoje) return { pulado: "já fez hoje" };
+  if (!soSite && !forcar && !segundaChance && (await dep.lerConfig("auto_dia")) === hoje) return { pulado: "já fez hoje" };
   if (!dep.redacao.ligada()) return { pulado: "IA desligada" };
   rodando = true;
   try {
@@ -277,6 +287,7 @@ async function rodar(dep, opcoes) {
       imagem: foto ? "data:" + foto.tipo + ";base64," + foto.bytes.toString("base64") : "",
       exemplo: false, automatica: true
     };
+    if (soSite) noticia.soSite = true;
 
     // lê de novo antes de gravar: a equipe pode ter mexido no painel enquanto a IA escrevia
     const fresco = await dep.lerDocumento("conteudo");
@@ -297,7 +308,7 @@ async function rodar(dep, opcoes) {
       await dep.gravarConfig("auto_site", JSON.stringify(doSite));
       await dep.upost.jaEnviada(id, dep.lerConfig, dep.gravarConfig); // não vira rascunho na Fila
       console.log("[notícia do site]", publicada.titulo, "|", n.fonte, "| foto:", foto ? foto.credito : "sem");
-      return { ok: true, id, titulo: publicada.titulo, fonte: n.fonte, foto: Boolean(foto), instagram: "só no site", uso: escrita.uso || null, link: SITE + "/n/" + id + ".html" };
+      return { ok: true, id, titulo: publicada.titulo, fonte: n.fonte, foto: Boolean(foto), instagram: "só no site", pulou: opcoesN.filter(c => c.semFoto).slice(0, 6).map(c => c.titulo.slice(0, 50) + " → " + c.semFoto), uso: escrita.uso || null, link: SITE + "/n/" + id + ".html" };
     }
 
     // 2) arte e Instagram (pelo Upost, agendada para as 12h)
