@@ -140,9 +140,9 @@ async function fotoLiberada(n) {
 
 /** Foto liberada da matéria: { bytes, tipo, credito } ou null. Só com crédito oficial/divulgação. */
 async function fotoDaMateria(n) {
-  if (!n.imagem || NAO_E_FOTO.test(n.imagem)) return null;
+  if (!n.imagem || NAO_E_FOTO.test(n.imagem)) { n.semFoto = "sem imagem"; return null; }
   let pagina = "";
-  try { pagina = await baixar(n.link); } catch (e) { /* site fora do ar */ }
+  try { pagina = await baixar(n.link); } catch (e) { n.semFoto = "página: " + e.message; }
   if (!pagina) {
     try {
       const xml = await baixar(new URL(n.link).origin + "/feed/");
@@ -162,12 +162,12 @@ async function fotoDaMateria(n) {
   const dono = FONTE_OFICIAL[String(n.fonte || "").toLowerCase()];
   let credito = achados.find(c => FOTO_LIBERADA.test(c)) || "";
   if (!credito && dono && achados[0]) credito = achados[0] + "/" + dono;
-  if (!credito || !FOTO_LIBERADA.test(credito)) return null;
+  if (!credito || !FOTO_LIBERADA.test(credito)) { n.semFoto = (pagina ? "" : n.semFoto + "; ") + "crédito não liberado: " + (achados[0] || "nenhum"); return null; }
   try {
     const f = await baixar(n.imagem, "bytes");
-    if (!/^image\/(jpeg|png)/.test(f.tipo) || f.bytes.length < 5000 || f.bytes.length > 3 * 1024 * 1024) return null;
+    if (!/^image\/(jpeg|png)/.test(f.tipo) || f.bytes.length < 5000 || f.bytes.length > 3 * 1024 * 1024) { n.semFoto = "imagem recusada: " + f.tipo + " " + f.bytes.length; return null; }
     return { bytes: f.bytes, tipo: f.tipo.split(";")[0], credito };
-  } catch (e) { return null; }
+  } catch (e) { n.semFoto = "imagem: " + e.message; return null; }
 }
 
 function categoria(area) { return area === "regiao" ? "Linhares" : area === "brasil" ? "Brasil" : "Espírito Santo"; }
@@ -242,7 +242,7 @@ async function rodar(dep, opcoes) {
       if (fotos.size >= 3) break; // 3 com foto já bastam (a IA tenta até 3)
     }
     const ordem = opcoesN.filter(c => fotos.has(c.link));
-    if (!ordem.length) { console.log("[reportagem do dia] nenhuma notícia com foto liberada hoje; não publica sem foto"); return { pulado: "nenhuma notícia com foto liberada hoje" }; }
+    if (!ordem.length) { console.log("[reportagem do dia] nenhuma notícia com foto liberada hoje; não publica sem foto"); return { pulado: "nenhuma notícia com foto liberada hoje", motivos: opcoesN.slice(0, PROCURAR_FOTO).map(c => c.titulo.slice(0, 70) + " → " + (c.semFoto || "?")) }; }
 
     // tenta até 3 notícias (a IA pode falhar ou a matéria pode estar fora do ar)
     let n = null, escrita = null;
