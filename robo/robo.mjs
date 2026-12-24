@@ -117,18 +117,30 @@ async function fotoDaPagina(url) {
 // O site da Prefeitura não mostra a foto para o servidor da rádio, só para este robô. Então ele guarda
 // uma cópia (dados/fotos) com o crédito, para a reportagem automática usar.
 const DA_PREFEITURA = /^https:\/\/linhares\.es\.gov\.br\//;
+const COPIAS = "https://pontalfmlinhares.com.br/dados/fotos/";
+async function baixarFoto(url) {
+  const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; PontalFM-robo/1.0)" }, signal: AbortSignal.timeout(12000) });
+  const tipo = (r.headers.get("content-type") || "").split(";")[0];
+  if (!r.ok || !/^image\/(jpeg|png)$/.test(tipo)) throw new Error("HTTP " + r.status + " " + tipo);
+  const bytes = Buffer.from(await r.arrayBuffer());
+  if (bytes.length < 5000 || bytes.length > 3 * 1024 * 1024) throw new Error("tamanho " + bytes.length);
+  return bytes;
+}
 async function copiarFoto(n) {
-  try {
-    const r = await fetch(n.imagem, { headers: { "User-Agent": "Mozilla/5.0 (compatible; PontalFM-robo/1.0)" }, signal: AbortSignal.timeout(20000) });
-    const tipo = (r.headers.get("content-type") || "").split(";")[0];
-    if (!r.ok || !/^image\/(jpeg|png)$/.test(tipo)) return;
-    const bytes = Buffer.from(await r.arrayBuffer());
-    if (bytes.length < 5000 || bytes.length > 3 * 1024 * 1024) return;
-    const nome = createHash("sha1").update(n.imagem).digest("hex").slice(0, 20) + (tipo === "image/png" ? ".png" : ".jpg");
-    await mkdir("dados/fotos", { recursive: true });
-    await writeFile("dados/fotos/" + nome, bytes);
-    n.fotoPontal = "https://pontalfmlinhares.com.br/dados/fotos/" + nome;
-  } catch (e) { console.log("✗ foto da Prefeitura:", e.message); }
+  const nome = createHash("sha1").update(n.imagem).digest("hex").slice(0, 20) + (/\.png$/i.test(n.imagem) ? ".png" : ".jpg");
+  // a Prefeitura às vezes recusa: primeiro a cópia que já está no nosso site; depois a original, com calma
+  let erro = "";
+  for (const [url, espera] of [[COPIAS + nome, 0], [n.imagem, 0], [n.imagem, 4000]]) {
+    if (espera) await new Promise((x) => setTimeout(x, espera));
+    try {
+      const bytes = await baixarFoto(url);
+      await mkdir("dados/fotos", { recursive: true });
+      await writeFile("dados/fotos/" + nome, bytes);
+      n.fotoPontal = COPIAS + nome;
+      return;
+    } catch (e) { erro = e.message; }
+  }
+  console.log(`✗ foto da Prefeitura (${erro}): ${n.titulo.slice(0, 60)}`);
 }
 
 async function noticias() {
@@ -229,7 +241,7 @@ async function noticias() {
   // sem foto: busca a foto principal na página da notícia, até 20
   const semFoto = lista.filter((n) => !n.imagem && /^https:\/\//.test(n.link)).slice(0, 20);
   await Promise.all(semFoto.map(async (n) => { n.imagem = await fotoDaPagina(n.link); }));
-  await Promise.all(lista.filter((n) => n.credito && DA_PREFEITURA.test(n.imagem)).map(copiarFoto));
+  for (const n of lista.filter((x) => x.credito && DA_PREFEITURA.test(x.imagem))) await copiarFoto(n);
   console.log(`✓ Fotos da Prefeitura guardadas: ${lista.filter((n) => n.fotoPontal).length}`);
   return { atualizado: new Date().toISOString(), fontes: [...new Set(FONTES.map((f) => f.nome))], noticias: lista };
 }
