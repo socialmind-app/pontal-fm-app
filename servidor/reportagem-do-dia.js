@@ -268,7 +268,7 @@ async function rodar(dep, opcoes) {
     let n = null, escrita = null;
     for (const c of ordem.slice(0, 3)) {
       try { escrita = await dep.redacao.escrever(c.link, c.direto ? c : null); n = c; break; }
-      catch (e) { console.error("[reportagem do dia] não deu para escrever", c.link, e.message); usados.push(c.link); }
+      catch (e) { console.error("[reportagem do dia] não deu para escrever", c.link, e.message); } // não descarta: pode dar certo na próxima vez
     }
     if (!n) { await dep.gravarConfig("auto_usadas", JSON.stringify(usados.slice(-300))); return { pulado: "a IA não conseguiu escrever" }; }
     // segurança extra: se o texto escrito falar de polícia/tragédia, não publica

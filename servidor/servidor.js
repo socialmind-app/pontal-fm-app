@@ -519,7 +519,7 @@ app.post("/api/reportagem-do-dia", rota(async (req, res) => {
   const dep = { redacao, upost, arte: arteJornal, lerDocumento, gravarDocumento, lerConfig, gravarConfig, guardarFotos, base: enderecoPublico(req) };
   // notícia só para o site e o app (várias por dia; não vai para o Instagram)
   if (req.query.site === "1") {
-    if (req.query.esperar === "1") return await reportagemDoDia.rodar(dep, { soSite: true, forcar });
+    if (req.query.esperar === "1") return await reportagemDoDia.rodar(dep, { soSite: true, forcar, link });
     reportagemDoDia.rodar(dep, { soSite: true }).then(r => console.log("[notícia do site]", JSON.stringify(r))).catch(e => console.error("[notícia do site]", e.message));
     res.status(202);
     return { ok: true, recebido: true };

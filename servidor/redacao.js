@@ -88,12 +88,13 @@ async function chamarAnthropic(sistema, pedido) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": chave, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: MODELO, max_tokens: 1500, system: sistema, messages: [{ role: "user", content: pedido }] }),
+    body: JSON.stringify({ model: MODELO, max_tokens: 5000, system: sistema, messages: [{ role: "user", content: pedido }] }),
     signal: AbortSignal.timeout(60000)
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((j.error && j.error.message) || "HTTP " + r.status);
   ultimoUso = j.usage || null;
+  if (j.stop_reason && j.stop_reason !== "end_turn") console.error("[ia] parou por", j.stop_reason);
   return (j.content || []).map((c) => c.text || "").join("");
 }
 
