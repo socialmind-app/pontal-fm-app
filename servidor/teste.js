@@ -352,6 +352,53 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
         return PAGINA;
       });
     }
+    // a Prefeitura é lida na hora, sem esperar o robô do GitHub
+    {
+      const it = (t, l, d) => "<item><title>" + t + "</title><link>https://linhares.es.gov.br/" + l + "/</link><pubDate>" + d + "</pubDate><description>&lt;img src=&quot;https://linhares.es.gov.br/wp-content/uploads/" + l + ".jpg&quot;&gt; Resumo.</description></item>";
+      const d = new Date().toUTCString();
+      RD._trocar(async () => "<rss>" + it("Feiras livres mudam no Natal", "feiras", d) + it("Publica edital de seleção", "edital", d) + it("Obra antiga", "antiga", "Mon, 01 Jan 2024 10:00:00 +0000") + it("Já veio na lista", "praca", d) + "</rss>");
+      const l = await RD.comPrefeitura({ noticias: [{ titulo: "Praça", link: "https://linhares.es.gov.br/praca/", fonte: "A Gazeta", area: "es", data: agoraISO }] });
+      assert.deepEqual(RD.candidatas(l, new Set()).map(n => n.link), ["https://linhares.es.gov.br/feiras/", "https://linhares.es.gov.br/praca/"]);
+      RD._trocar(async () => { throw new Error("fora do ar"); });
+      assert.equal((await RD.comPrefeitura({ noticias: [{ link: "x" }] })).noticias.length, 1);
+      console.log("ok  a reportagem do dia lê o site da Prefeitura na hora (sem edital, sem notícia velha, sem repetir)");
+    }
+    // no site saem várias por dia; no Instagram, nenhuma dessas
+    {
+      const dBase = Date.now(); let passo = 0;
+      const l = JSON.stringify({ noticias: [
+        { titulo: "Hospital recebe mutirão de catarata", resumo: "x", link: "https://nortenoticia.com.br/es", fonte: "Norte Notícia", area: "es", data: agoraISO, imagem: "https://nortenoticia.com.br/a.jpg" },
+        { titulo: "Centro de Linhares ganha praça nova hoje", resumo: "x", link: "https://nortenoticia.com.br/repetida", fonte: "Norte Notícia", area: "regiao", data: agoraISO, imagem: "https://nortenoticia.com.br/b.jpg" },
+        { titulo: "Senac abre vagas em cursos gratuitos", resumo: "x", link: "https://nortenoticia.com.br/senac", fonte: "Norte Notícia", area: "regiao", data: agoraISO, imagem: "https://nortenoticia.com.br/c.jpg" }
+      ] });
+      const antesLista = (await pedir("GET", "/api/conteudo")).corpo;
+      R._trocar(async () => '{"titulo":"Senac abre vagas em cursos","resumo":"Inscrições abertas.","texto":"São cursos gratuitos."}', async (url) => url.startsWith("https://pontalfmlinhares") ? l : PAGINA);
+      RD._trocar(async (url, tipo) => {
+        if (url.startsWith("https://pontalfmlinhares")) return l;
+        if (tipo === "bytes") return { bytes: Buffer.from(fotoJpg), tipo: "image/jpeg" };
+        return url.endsWith("/feed/") ? "<rss></rss>" : "<html><figcaption>Foto: Divulgação/Prefeitura</figcaption></html>";
+      }, () => new Date(dBase + passo * 3600000));
+      const antesEnv = enviados.length;
+      assert.equal((await pedir("POST", "/api/reportagem-do-dia?site=1&esperar=1")).status, 401);
+      r = await pedir("POST", "/api/reportagem-do-dia?site=1&esperar=1", {}, cracha);
+      assert.equal(r.corpo.ok, true, JSON.stringify(r.corpo)); assert.equal(r.corpo.instagram, "só no site"); assert.equal(enviados.length, antesEnv);
+      const idSite = r.corpo.id;
+      assert.equal((await pedir("GET", "/api/conteudo")).corpo.conteudo.noticias[0].fonteLink, "https://nortenoticia.com.br/senac");
+      r = await pedir("POST", "/api/reportagem-do-dia?site=1&esperar=1", {}, cracha); assert.equal(r.corpo.pulado, "já olhou nesta hora");
+      r = await pedir("POST", "/api/reportagem-do-dia?site=1&esperar=1&forcar=1", {}, cracha); assert.equal(r.corpo.pulado, "nenhuma notícia boa hoje");
+      console.log("ok  notícia só do site: Linhares, sem repetir assunto, e nada vai para o Instagram");
+      // painel aberto antes da notícia: salvar não apaga; e não vira rascunho na Fila
+      r = await pedir("PUT", "/api/conteudo", { conteudo: antesLista.conteudo, lido: antesLista.atualizado }, cracha); await new Promise(x => setTimeout(x, 150));
+      assert.ok(r.corpo.conteudo.noticias.some(n => n.id === idSite)); assert.equal(enviados.length, antesEnv);
+      // painel aberto depois: a equipe consegue apagar
+      const depois = (await pedir("GET", "/api/conteudo")).corpo;
+      depois.conteudo.noticias = depois.conteudo.noticias.filter(n => n.id !== idSite);
+      r = await pedir("PUT", "/api/conteudo", { conteudo: depois.conteudo, lido: depois.atualizado }, cracha);
+      assert.ok(!r.corpo.conteudo.noticias.some(n => n.id === idSite));
+      console.log("ok  painel aberto não apaga notícia nova do robô, e a equipe continua podendo apagar");
+      R._trocar(async () => '{"titulo":"Centro de Linhares ganha praça nova","resumo":"A prefeitura entregou a obra.","texto":"A praça tem brinquedos."}', async (url) => url.startsWith("https://pontalfmlinhares") ? LISTA_D : PAGINA);
+      RD._trocar(null, () => new Date());
+    }
     // horóscopo, tarot e coluna de opinião não são notícia
     {
       const d = new Date().toISOString();

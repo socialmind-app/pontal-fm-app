@@ -163,6 +163,17 @@ app.put("/api/conteudo", rota(async (req) => {
   const u = await exigirLogin(req);
   const c = req.body && req.body.conteudo;
   if (!c || typeof c !== "object" || !Array.isArray(c.banners)) throw new Erro(400, "Conteúdo inválido.");
+  // painel aberto há um tempo não apaga as notícias que o robô publicou depois que ele abriu
+  const lido = Date.parse(String((req.body && req.body.lido) || ""));
+  if (!isNaN(lido) && Array.isArray(c.noticias)) {
+    const atual = await lerDocumento("conteudo");
+    const tem = new Set(c.noticias.map(n => n && n.id));
+    const novas = ((atual && atual.dados && atual.dados.noticias) || []).filter(n => {
+      const m = n && n.automatica && !tem.has(n.id) && /^n(\d{13})$/.exec(String(n.id));
+      return m && Number(m[1]) > lido;
+    });
+    if (novas.length) c.noticias = novas.concat(c.noticias);
+  }
   const contagem = { n: 0 };
   const limpo = await guardarFotos(c, enderecoPublico(req), contagem);
   const atualizado = await gravarDocumento("conteudo", limpo, u.email);
@@ -506,6 +517,13 @@ app.post("/api/reportagem-do-dia", rota(async (req, res) => {
     if (typeof corpo.substituir === "string" && /^n\d{6,20}$/.test(corpo.substituir)) substituir = corpo.substituir;
   }
   const dep = { redacao, upost, arte: arteJornal, lerDocumento, gravarDocumento, lerConfig, gravarConfig, guardarFotos, base: enderecoPublico(req) };
+  // notícia só para o site e o app (várias por dia; não vai para o Instagram)
+  if (req.query.site === "1") {
+    if (req.query.esperar === "1") return await reportagemDoDia.rodar(dep, { soSite: true, forcar });
+    reportagemDoDia.rodar(dep, { soSite: true }).then(r => console.log("[notícia do site]", JSON.stringify(r))).catch(e => console.error("[notícia do site]", e.message));
+    res.status(202);
+    return { ok: true, recebido: true };
+  }
   if (req.query.esperar === "1") return await reportagemDoDia.rodar(dep, { forcar, link, substituir });
   if (link) throw new Erro(400, "Para escolher a notícia, use ?esperar=1.");
   reportagemDoDia.rodar(dep, { forcar }).then(r => console.log("[reportagem do dia]", JSON.stringify(r))).catch(e => console.error("[reportagem do dia]", e.message));

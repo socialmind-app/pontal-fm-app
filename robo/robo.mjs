@@ -15,6 +15,8 @@ const FONTES = [
   { nome: "ES Hoje", url: "https://eshoje.com.br/feed/", area: "es" },
   { nome: "Norte Notícia", url: "https://nortenoticia.com.br/feed/", area: "es" },
   { nome: "Agência Brasil", url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml", area: "brasil" },
+  // Prefeitura de Linhares direto do site dela (o Bing só trazia algumas, e com atraso)
+  { nome: "Prefeitura de Linhares", url: "https://linhares.es.gov.br/feed/", area: "regiao" },
   // Linhares direto dos jornais (página só de Linhares de cada um)
   { nome: "A Gazeta", url: "https://www.agazeta.com.br/tema/linhares/rss", area: "regiao" },
   { nome: "Tribuna Online", url: "https://tribunaonline.com.br/tag/linhares/feed", area: "regiao" },

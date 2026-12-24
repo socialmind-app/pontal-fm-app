@@ -100,13 +100,17 @@ async function chamarAnthropic(sistema, pedido) {
 function hojeSP() { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }); }
 
 // devolve { titulo, resumo, texto, fonte, link } ou lança erro com mensagem para a equipe
-async function escrever(link) {
+// daPrefeitura: notícia que o próprio servidor acabou de ler no site da Prefeitura (pode ainda não estar na lista)
+async function escrever(link, daPrefeitura) {
   if (!ligada()) { const e = new Error("A IA ainda não foi ligada. Cole a chave da Anthropic da Pontal no Render."); e.status = 503; throw e; }
   const dia = hojeSP(), usados = usoPorDia.get(dia) || 0;
   if (usados >= MAX_POR_DIA) { const e = new Error("Chegou ao limite de " + MAX_POR_DIA + " notícias com IA hoje."); e.status = 429; throw e; }
   // só notícia que está na lista do robô (o servidor não lê qualquer endereço)
-  const lista = JSON.parse(await baixarTexto(LISTA + "?t=" + Date.now()));
-  const n = (lista.noticias || []).find((x) => x.link === link);
+  let n = daPrefeitura && daPrefeitura.link === link && /^https:\/\/linhares\.es\.gov\.br\//.test(link) ? daPrefeitura : null;
+  if (!n) {
+    const lista = JSON.parse(await baixarTexto(LISTA + "?t=" + Date.now()));
+    n = (lista.noticias || []).find((x) => x.link === link);
+  }
   if (!n) { const e = new Error("Essa notícia não está mais na lista. Atualize a página."); e.status = 404; throw e; }
   let materia = "";
   try { materia = textoDaMateria(await baixarTexto(n.link)); } catch (e) { /* site fora do ar: tenta o feed */ }

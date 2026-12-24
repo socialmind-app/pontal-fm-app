@@ -90,7 +90,7 @@
     if (nome === "conteudo") {
       var c = null; try { c = JSON.parse(valor || "null"); } catch (e) { /* */ }
       if (!c) { desmarcar(k); enviando = false; enviar(); return; }
-      p = pedir("PUT", "/api/conteudo", { conteudo: c }).then(function (j) {
+      p = pedir("PUT", "/api/conteudo", { conteudo: c, lido: ls.getItem("pontal-conteudo-lido") || "" }).then(function (j) {
         // as fotos viraram links: guarda a versão leve (se ninguém mexeu enquanto enviava)
         if (ls.getItem(k) === valor) { guardar(k, JSON.stringify(j.conteudo)); desmarcar(k); }
       });
@@ -129,7 +129,7 @@
     return Promise.all([pedir("GET", "/api/conteudo"), pedir("GET", "/api/painel")]).then(function (r) {
       var conteudo = r[0].conteudo, dados = r[1].dados || {};
       if (!p["pontal-conteudo"]) {
-        if (conteudo) guardar("pontal-conteudo", JSON.stringify(conteudo));
+        if (conteudo) { guardar("pontal-conteudo", JSON.stringify(conteudo)); guardar("pontal-conteudo-lido", String(r[0].atualizado || "")); }
         else if (ls.getItem("pontal-conteudo")) p["pontal-conteudo"] = 1;   // servidor vazio: sobe o que tem aqui
       }
       Object.keys(MAPA).forEach(function (k) {

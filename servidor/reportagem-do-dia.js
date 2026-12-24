@@ -9,6 +9,8 @@
 //      sempre com o crédito). Desde 20/12 (pedido da Lorrana): SEM FOTO NÃO SAI.
 //      Procura foto em até 15 notícias; se nenhuma tiver, não publica no dia;
 //   5. manda para o Upost já AGENDADA para sair no Instagram às 12h.
+//  Desde 23/12 (pedido da Lorrana): no SITE podem sair várias notícias de Linhares
+//  por dia (rodar com { soSite: true }, ao longo do dia); no INSTAGRAM, só a das 8h.
 //  Quem acorda o servidor às 8h é o Upost (POST /api/reportagem-do-dia).
 //  Não repete no mesmo dia e nunca usa a mesma notícia duas vezes.
 // =====================================================================
@@ -20,18 +22,19 @@ const HORA_INSTAGRAM = 12; // 12h de Brasília (post no feed)
 const STORY_DEPOIS_MIN = 30; // Story de chamada 30 min DEPOIS do post (12h30), para levar ao link
 
 // fontes em que a rádio confia (as mesmas que o robô lê, sem sites desconhecidos)
-const CONFIAVEIS = /^(a gazeta|folha vit[oó]ria|tribuna online|es hoje|norte not[ií]cia|ag[eê]ncia brasil|linhares\.es\.gov\.br|brasil 61)$/i;
+const CONFIAVEIS = /^(a gazeta|folha vit[oó]ria|tribuna online|es hoje|norte not[ií]cia|ag[eê]ncia brasil|linhares\.es\.gov\.br|prefeitura de linhares|brasil 61)$/i;
 // nada de polícia, crime, acidente ou morte: na dúvida, fica de fora
 const SENSIVEL = /pol[ií]cia|policial|pres[oa]s?\b|pris[aã]o|crime|criminos|assassin|homic[ií]d|latroc|mort[eoa]s?\b|morre|morreu|óbito|obito|tiro|baleado|disparo|tr[aá]fico|drogas?\b|maconha|coca[ií]na|roubo|furto|assalt|estupro|abuso|apreend|suspeit|delegacia|esfaque|facada|agress|viol[eê]ncia|acidente|batida|capot|atropel|v[ií]tima|corpo encontrado|corpo .{0,40}encontrad|decomposi|inc[eê]ndio|explos|desaparecid|sequestr|feminic|golpe|fraude|investiga|operação|operacao|mandado/i;
 // crédito de foto que pode ir para o Instagram da rádio (órgão oficial / divulgação / licença aberta)
 const FOTO_LIBERADA = /prefeitura|governo|divulga[cç][aã]o|secom|secretaria|assessoria|c[aâ]mara|assembleia|ales\b|ag[eê]ncia brasil|tv brasil|pmes|pm\/es|corpo de bombeiros|cbmes|detran|incaper|iema|sesa|sedu|minist[eé]rio|pal[aá]cio/i;
-const FONTE_OFICIAL = { "linhares.es.gov.br": "Prefeitura de Linhares", "agência brasil": "Agência Brasil", "agencia brasil": "Agência Brasil" };
+const FONTE_OFICIAL = { "linhares.es.gov.br": "Prefeitura de Linhares", "prefeitura de linhares": "Prefeitura de Linhares", "agência brasil": "Agência Brasil", "agencia brasil": "Agência Brasil" };
 // não é notícia: horóscopo, tarot, simpatias, colunas de opinião e artigos (19/12: saiu "Tarot do sábado")
-const NAO_E_NOTICIA = /astrolog|hor[oó]scopo|tarot|\bsignos?\b|numerolog|simpatias?\b|\bzod[ií]ac/i;
+const NAO_E_NOTICIA = /previs[aã]o do tempo|astrolog|hor[oó]scopo|tarot|\bsignos?\b|numerolog|simpatias?\b|\bzod[ií]ac/i;
 const LINK_NAO_E_NOTICIA = /\/(astrologia|horoscopo|colunas?|colunistas?|artigos?|opiniao)\//i;
 function eNoticia(n) {
   return !NAO_E_NOTICIA.test(n.titulo + " " + (n.resumo || "")) && !LINK_NAO_E_NOTICIA.test(n.link || "");
 }
+const SITE_POR_DIA = 6; // máximo de notícias só para o site, além da reportagem das 8h
 const PROCURAR_FOTO = 15; // em quantas notícias o robô procura foto liberada
 const NAO_E_FOTO =/patrocin|modelo|banner|logo|publicidade|anuncio|anúncio|\.gif|\.svg/i;
 
@@ -85,10 +88,28 @@ async function itensOficiais() {
     const titulo = ((solto.match(/<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/) || [])[1] || "").trim();
     const imagem = ((solto.match(/https:\/\/linhares\.es\.gov\.br\/wp-content\/uploads\/[^"' <>]+?\.(?:jpe?g|png)/i) || [])[0]) || "";
     const cr = (solto.match(/Fotos?\s*:\s*([^<|"]{3,60})/i) || [])[1];
-    return { titulo, imagem, credito: cr ? cr.trim().replace(/\s+/g, " ") : "" };
+    const link = ((it.match(/<link>(?:<!\[CDATA\[)?\s*(https:\/\/linhares\.es\.gov\.br\/[^<\]\s]+)/i) || [])[1]) || "";
+    const data = Date.parse(((it.match(/<pubDate>([^<]+)<\/pubDate>/i) || [])[1] || "").trim());
+    const resumo = texto((solto.match(/<description>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/description>/) || [])[1]).trim().slice(0, 220);
+    return { titulo: texto(titulo).trim(), imagem, credito: cr ? cr.trim().replace(/\s+/g, " ") : "", link, resumo, data };
   }).filter(x => x.titulo && x.imagem && !NAO_E_FOTO.test(x.imagem));
   feedEm = Date.now();
   return feedCache;
+}
+// edital, licitação e aviso legal não interessam ao ouvinte
+const BUROCRACIA = /\bedital\b|licita[cç][aã]o|preg[aã]o|convoca[cç][aã]o|homologa/i;
+/**
+ * Junta na lista do robô o que a Prefeitura publicou até agora. O GitHub atrasa horas para
+ * rodar o robô; assim a reportagem das 8h não depende dele (23/12, pedido da Lorrana).
+ */
+async function comPrefeitura(lista) {
+  let itens = [];
+  try { itens = await itensOficiais(); } catch (e) { console.error("[reportagem do dia] site da Prefeitura:", e.message); }
+  const noticias = lista.noticias || [];
+  const jaTem = new Set(noticias.map(n => n && n.link));
+  const novas = itens.filter(i => i.link && !isNaN(i.data) && !jaTem.has(i.link) && !BUROCRACIA.test(i.titulo))
+    .map(i => ({ titulo: i.titulo, resumo: i.resumo, link: i.link, imagem: i.imagem, fonte: "Prefeitura de Linhares", area: "regiao", data: new Date(i.data).toISOString(), direto: true }));
+  return Object.assign({}, lista, { noticias: noticias.concat(novas) });
 }
 /** A foto oficial da mesma notícia, se a Prefeitura publicou o assunto. */
 async function fotoOficialParecida(n) {
@@ -151,6 +172,21 @@ async function fotoDaMateria(n) {
 
 function categoria(area) { return area === "regiao" ? "Linhares" : area === "brasil" ? "Brasil" : "Espírito Santo"; }
 
+/** A Pontal já contou esse assunto nos últimos dias? (outro site ou a Prefeitura falando da mesma coisa) */
+function jaContada(n, publicadas, d) {
+  const p = palavras(n.titulo);
+  if (p.size < 3) return false;
+  const limite = (d || agora()).getTime() - 10 * 86400000;
+  return (publicadas || []).some(x => {
+    if (!x || !x.titulo) return false;
+    const m = /^n(\d{13})/.exec(String(x.id || ""));
+    if (m && Number(m[1]) < limite) return false;
+    const q = palavras(x.titulo + " " + (x.resumo || ""));
+    let iguais = 0; for (const w of p) if (q.has(w)) iguais++;
+    return iguais >= 3 && iguais / p.size >= 0.5;
+  });
+}
+
 let rodando = false;
 
 /**
@@ -159,21 +195,30 @@ let rodando = false;
  */
 async function rodar(dep, opcoes) {
   const forcar = Boolean(opcoes && opcoes.forcar);
+  const soSite = Boolean(opcoes && opcoes.soSite);
   if (rodando) return { pulado: "já está rodando" };
   const hoje = hojeSP();
-  if (!forcar && (await dep.lerConfig("auto_dia")) === hoje) return { pulado: "já fez hoje" };
+  const horaAgora = Number(agora().toLocaleString("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }));
+  let doSite = { dia: hoje, n: 0, hora: -1 };
+  if (soSite) {
+    try { const g = JSON.parse((await dep.lerConfig("auto_site")) || "null"); if (g && g.dia === hoje) doSite = g; } catch (e) { /* começa do zero */ }
+    if (doSite.n >= SITE_POR_DIA) return { pulado: "já publicou o máximo de notícias no site hoje" };
+    if (!forcar && doSite.hora === horaAgora) return { pulado: "já olhou nesta hora" };
+  }
+  if (!soSite && !forcar && (await dep.lerConfig("auto_dia")) === hoje) return { pulado: "já fez hoje" };
   if (!dep.redacao.ligada()) return { pulado: "IA desligada" };
   rodando = true;
   try {
-    await dep.gravarConfig("auto_dia", hoje); // trava: mesmo com erro, não tenta de novo o dia todo
+    if (soSite) { doSite.hora = horaAgora; await dep.gravarConfig("auto_site", JSON.stringify(doSite)); }
+    else await dep.gravarConfig("auto_dia", hoje); // trava: mesmo com erro, não tenta de novo o dia todo
     let usados = [];
     try { usados = JSON.parse((await dep.lerConfig("auto_usadas")) || "[]"); } catch (e) { usados = []; }
     const doc = await dep.lerDocumento("conteudo");
     if (!doc) return { pulado: "sem conteúdo" };
-    const conteudo = doc.dados;
+    let conteudo = doc.dados;
     const jaNoSite = new Set((conteudo.noticias || []).map(n => n.fonteLink).filter(Boolean));
     const usadosSet = new Set(usados.concat([...jaNoSite]));
-    const lista = JSON.parse(await baixar(LISTA + "?t=" + Date.now()));
+    const lista = await comPrefeitura(JSON.parse(await baixar(LISTA + "?t=" + Date.now())));
     // a equipe pode escolher a notícia (link) e trocar a reportagem de hoje (substituir = id da antiga)
     const escolhida = opcoes && typeof opcoes.link === "string" ? opcoes.link : "";
     let opcoesN;
@@ -185,7 +230,7 @@ async function rodar(dep, opcoes) {
       opcoesN = [achada];
       if (!(await fotoLiberada(achada).catch(() => null))) return { pulado: "essa notícia não tem foto liberada" };
     } else {
-      opcoesN = candidatas(lista, usadosSet);
+      opcoesN = candidatas(lista, usadosSet).filter(n => (!soSite || n.area === "regiao") && !jaContada(n, conteudo.noticias));
     }
     if (!opcoesN.length) return { pulado: "nenhuma notícia boa hoje" };
 
@@ -202,7 +247,7 @@ async function rodar(dep, opcoes) {
     // tenta até 3 notícias (a IA pode falhar ou a matéria pode estar fora do ar)
     let n = null, escrita = null;
     for (const c of ordem.slice(0, 3)) {
-      try { escrita = await dep.redacao.escrever(c.link); n = c; break; }
+      try { escrita = await dep.redacao.escrever(c.link, c.direto ? c : null); n = c; break; }
       catch (e) { console.error("[reportagem do dia] não deu para escrever", c.link, e.message); usados.push(c.link); }
     }
     if (!n) { await dep.gravarConfig("auto_usadas", JSON.stringify(usados.slice(-300))); return { pulado: "a IA não conseguiu escrever" }; }
@@ -223,6 +268,10 @@ async function rodar(dep, opcoes) {
       exemplo: false, automatica: true
     };
 
+    // lê de novo antes de gravar: a equipe pode ter mexido no painel enquanto a IA escrevia
+    const fresco = await dep.lerDocumento("conteudo");
+    if (fresco && fresco.dados) conteudo = fresco.dados;
+
     // 1) site e app (se for troca, a reportagem antiga sai do site)
     const substituir = opcoes && typeof opcoes.substituir === "string" ? opcoes.substituir : "";
     conteudo.noticias = [noticia].concat((conteudo.noticias || []).filter(x => !(substituir && x && x.id === substituir && x.automatica)));
@@ -232,6 +281,14 @@ async function rodar(dep, opcoes) {
     usados.push(n.link);
     await dep.gravarConfig("auto_usadas", JSON.stringify(usados.slice(-300)));
     const publicada = limpo.noticias[0];
+
+    if (soSite) {
+      doSite.n++;
+      await dep.gravarConfig("auto_site", JSON.stringify(doSite));
+      await dep.upost.jaEnviada(id, dep.lerConfig, dep.gravarConfig); // não vira rascunho na Fila
+      console.log("[notícia do site]", publicada.titulo, "|", n.fonte, "| foto:", foto ? foto.credito : "sem");
+      return { ok: true, id, titulo: publicada.titulo, fonte: n.fonte, foto: Boolean(foto), instagram: "só no site", uso: escrita.uso || null, link: SITE + "/n/" + id + ".html" };
+    }
 
     // 2) arte e Instagram (pelo Upost, agendada para as 12h)
     let instagram = "não enviado";
@@ -261,6 +318,6 @@ async function rodar(dep, opcoes) {
 }
 
 module.exports = {
-  rodar, candidatas, eNoticia, palavras, fotoLiberada, meioDia, SENSIVEL, FOTO_LIBERADA,
+  rodar, candidatas, comPrefeitura, jaContada, eNoticia, palavras, fotoLiberada, meioDia, SENSIVEL, FOTO_LIBERADA,
   _trocar(b, a) { if (b) baixar = b; if (a) agora = a; feedCache = null; }
 };
