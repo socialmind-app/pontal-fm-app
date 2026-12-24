@@ -7,6 +7,7 @@
 //  Rodar à mão: node robo/robo.mjs
 // =====================================================================
 import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
 
 const FONTES = [
   { nome: "A Gazeta", url: "https://www.agazeta.com.br/rss", area: "es" },
@@ -113,6 +114,23 @@ async function fotoDaPagina(url) {
   } catch { return ""; }
 }
 
+// O site da Prefeitura não mostra a foto para o servidor da rádio, só para este robô. Então ele guarda
+// uma cópia (dados/fotos) com o crédito, para a reportagem automática usar.
+const DA_PREFEITURA = /^https:\/\/linhares\.es\.gov\.br\//;
+async function copiarFoto(n) {
+  try {
+    const r = await fetch(n.imagem, { headers: { "User-Agent": "Mozilla/5.0 (compatible; PontalFM-robo/1.0)" }, signal: AbortSignal.timeout(20000) });
+    const tipo = (r.headers.get("content-type") || "").split(";")[0];
+    if (!r.ok || !/^image\/(jpeg|png)$/.test(tipo)) return;
+    const bytes = Buffer.from(await r.arrayBuffer());
+    if (bytes.length < 5000 || bytes.length > 3 * 1024 * 1024) return;
+    const nome = createHash("sha1").update(n.imagem).digest("hex").slice(0, 20) + (tipo === "image/png" ? ".png" : ".jpg");
+    await mkdir("dados/fotos", { recursive: true });
+    await writeFile("dados/fotos/" + nome, bytes);
+    n.fotoPontal = "https://pontalfmlinhares.com.br/dados/fotos/" + nome;
+  } catch (e) { console.log("✗ foto da Prefeitura:", e.message); }
+}
+
 async function noticias() {
   const todas = [];
   for (const f of FONTES) {
@@ -150,6 +168,10 @@ async function noticias() {
         if (isNaN(data) || Date.now() - data > (deLinhares ? 10 : 4) * 86400000) continue;
         const n0 = { titulo, resumo, link, fonte, area: deLinhares ? "regiao" : f.area, data: data.toISOString(), imagem: imagem(it) || foto };
         if (policial) n0.policial = true;
+        if (f.nome === "Prefeitura de Linhares" && n0.imagem) {
+          const cr = /Fotos?\s*:\s*([^<|"]{3,60})/i.exec(entidades(semCdata(it)));
+          n0.credito = (cr ? cr[1].replace(/\s+/g, " ").trim().replace(/\/?\s*Prefeitura de Linhares\s*$/i, "") + "/" : "") + "Prefeitura de Linhares";
+        }
         todas.push(n0);
         if (++n >= MAX_POR_FONTE) break;
       }
@@ -188,7 +210,9 @@ async function noticias() {
       return iguais / Math.min(p.size, g.p.size || 1) >= 0.5 && iguais >= 4;
     });
   };
-  const unicas = todas.sort((a, b) => b.data.localeCompare(a.data))
+  // assunto repetido: vale a versão da Prefeitura (tem foto liberada); no resto, a mais nova
+  const oficial = (n) => (n.credito ? 0 : 1);
+  const unicas = todas.sort((a, b) => oficial(a) - oficial(b) || b.data.localeCompare(a.data))
     .filter((n) => {
       const k = chave(n.titulo); if (vistos.has(k)) return false; vistos.add(k);
       const igual = repetePontal(n);
@@ -205,6 +229,8 @@ async function noticias() {
   // sem foto: busca a foto principal na página da notícia, até 20
   const semFoto = lista.filter((n) => !n.imagem && /^https:\/\//.test(n.link)).slice(0, 20);
   await Promise.all(semFoto.map(async (n) => { n.imagem = await fotoDaPagina(n.link); }));
+  await Promise.all(lista.filter((n) => n.credito && DA_PREFEITURA.test(n.imagem)).map(copiarFoto));
+  console.log(`✓ Fotos da Prefeitura guardadas: ${lista.filter((n) => n.fotoPontal).length}`);
   return { atualizado: new Date().toISOString(), fontes: [...new Set(FONTES.map((f) => f.nome))], noticias: lista };
 }
 

@@ -363,6 +363,18 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
       assert.equal((await RD.comPrefeitura({ noticias: [{ link: "x" }] })).noticias.length, 1);
       console.log("ok  a reportagem do dia lê o site da Prefeitura na hora (sem edital, sem notícia velha, sem repetir)");
     }
+    // foto da Prefeitura: usa a cópia do nosso site quando a página deles não mostra a foto
+    {
+      RD._trocar(async (url, tipo) => {
+        if (tipo === "bytes" && url === "https://pontalfmlinhares.com.br/dados/fotos/a.jpg") return { bytes: Buffer.from(fotoJpg), tipo: "image/jpeg" };
+        if (tipo === "bytes") return { bytes: Buffer.from("<html>"), tipo: "text/html" };
+        return "<html></html>";
+      });
+      const n = { titulo: "Feira de Natal", link: "https://linhares.es.gov.br/feira/", fonte: "Prefeitura de Linhares", imagem: "https://linhares.es.gov.br/x.jpg", credito: "Felipe Reis/Prefeitura de Linhares", fotoPontal: "https://pontalfmlinhares.com.br/dados/fotos/a.jpg" };
+      const f = await RD.fotoLiberada(n); assert.ok(f); assert.equal(f.credito, "Felipe Reis/Prefeitura de Linhares");
+      assert.equal(await RD.fotoLiberada(Object.assign({}, n, { link: "https://outro.test/feira" })), null);
+      console.log("ok  foto da Prefeitura vem da cópia guardada pelo robô, com o crédito");
+    }
     // no site saem várias por dia; no Instagram, nenhuma dessas
     {
       const dBase = Date.now(); let passo = 0;

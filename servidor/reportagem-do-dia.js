@@ -108,7 +108,7 @@ async function comPrefeitura(lista) {
   const noticias = lista.noticias || [];
   const jaTem = new Set(noticias.map(n => n && n.link));
   const novas = itens.filter(i => i.link && !isNaN(i.data) && !jaTem.has(i.link) && !BUROCRACIA.test(i.titulo))
-    .map(i => ({ titulo: i.titulo, resumo: i.resumo, link: i.link, imagem: i.imagem, fonte: "Prefeitura de Linhares", area: "regiao", data: new Date(i.data).toISOString(), direto: true }));
+    .map(i => ({ titulo: i.titulo, resumo: i.resumo, link: i.link, imagem: i.imagem, credito: (i.credito ? i.credito.replace(/\/?\s*Prefeitura de Linhares\s*$/i, "") + "/" : "") + "Prefeitura de Linhares", fonte: "Prefeitura de Linhares", area: "regiao", data: new Date(i.data).toISOString(), direto: true }));
   return Object.assign({}, lista, { noticias: noticias.concat(novas) });
 }
 /** A foto oficial da mesma notícia, se a Prefeitura publicou o assunto. */
@@ -140,6 +140,16 @@ async function fotoLiberada(n) {
 
 /** Foto liberada da matéria: { bytes, tipo, credito } ou null. Só com crédito oficial/divulgação. */
 async function fotoDaMateria(n) {
+  // Prefeitura: o crédito já vem do feed; usa a cópia guardada pelo robô ou, senão, a original
+  if (n.credito && FOTO_LIBERADA.test(n.credito) && /^https:\/\/linhares\.es\.gov\.br\//.test(n.link)) {
+    for (const url of [n.fotoPontal, n.imagem]) {
+      if (!url || !/^https:\/\/(pontalfmlinhares\.com\.br|linhares\.es\.gov\.br)\//.test(url)) continue;
+      try {
+        const f = await baixar(url, "bytes");
+        if (/^image\/(jpeg|png)/.test(f.tipo) && f.bytes.length >= 5000 && f.bytes.length <= 3 * 1024 * 1024) return { bytes: f.bytes, tipo: f.tipo.split(";")[0], credito: n.credito };
+      } catch (e) { /* tenta a próxima */ }
+    }
+  }
   if (!n.imagem || NAO_E_FOTO.test(n.imagem)) { n.semFoto = "sem imagem"; return null; }
   let pagina = "";
   try { pagina = await baixar(n.link); } catch (e) { n.semFoto = "página: " + e.message; }
