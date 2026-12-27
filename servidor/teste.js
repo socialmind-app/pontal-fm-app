@@ -369,6 +369,32 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
       assert.deepEqual(RD.candidatas(l, new Set()).map(n => n.titulo), ["Notícia nova"]);
       console.log("ok  notícia com mais de 15 horas não sai");
     }
+    // Instagram: às 8h30 só Linhares; às 10h aceita notícia do Estado
+    {
+      const cfg = {}; let doc = { noticias: [] }; const foi = []; let hora = "11:30";
+      const quando = () => new Date("2027-01-05T" + hora + ":00Z");
+      const item = (k, area) => ({ titulo: "Notícia " + k, resumo: "x", link: "https://nortenoticia.com.br/" + k, fonte: "Norte Notícia", area, data: "2027-01-05T10:00:00Z", imagem: "https://nortenoticia.com.br/" + k + ".jpg" });
+      let itens = [item("capital", "es")];
+      RD._trocar(async (url, tipo) => {
+        if (url.startsWith("https://pontalfmlinhares")) return JSON.stringify({ noticias: itens });
+        if (tipo === "bytes") return { bytes: Buffer.from(fotoJpg), tipo: "image/jpeg" };
+        return url.endsWith("/feed/") ? "<rss></rss>" : "<html><figcaption>Foto: Divulgação/Prefeitura</figcaption></html>";
+      }, quando);
+      const dep = {
+        redacao: { ligada: () => true, escrever: async (l) => ({ titulo: "Sobre " + l.split("/").pop(), resumo: "r", texto: "t" }) },
+        upost: { ligado: () => true, enviarAgendada: async (n) => { foi.push(n.titulo); return { ok: true }; }, enviarStory: async () => ({ ok: true }), jaEnviada: async () => {} },
+        arte: { gerarArte: async () => Buffer.from("a"), gerarStoryNoticia: async () => Buffer.from("s") },
+        lerDocumento: async () => ({ dados: JSON.parse(JSON.stringify(doc)) }), gravarDocumento: async (k, d) => { doc = d; },
+        lerConfig: async (k) => cfg[k], gravarConfig: async (k, v) => { cfg[k] = v; }, guardarFotos: async (x) => x, base: ""
+      };
+      let x = await RD.rodar(dep, {}); assert.match(x.pulado, /tenta de novo às 10h/); assert.equal(foi.length, 0);
+      hora = "13:02"; x = await RD.rodar(dep, { soSite: true }); assert.equal(x.ok, true, JSON.stringify(x)); assert.deepEqual(foi, ["Sobre capital"]);
+      hora = "15:02"; itens = [item("tarde", "regiao")]; x = await RD.rodar(dep, { soSite: true }); assert.equal(x.instagram, "só no site"); assert.equal(foi.length, 1);
+      for (const k of Object.keys(cfg)) delete cfg[k]; doc = { noticias: [] }; foi.length = 0; hora = "11:30"; itens = [item("capital", "es"), item("praia", "regiao")];
+      x = await RD.rodar(dep, {}); assert.deepEqual(foi, ["Sobre praia"]);
+      RD._trocar(null, () => new Date());
+      console.log("ok  Instagram: Linhares primeiro; notícia de fora só às 10h, e continua 1 por dia");
+    }
     // foto da Prefeitura: usa a cópia do nosso site quando a página deles não mostra a foto
     {
       RD._trocar(async (url, tipo) => {

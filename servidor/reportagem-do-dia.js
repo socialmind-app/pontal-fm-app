@@ -261,7 +261,13 @@ async function rodar(dep, opcoes) {
       if (f) fotos.set(c.link, f);
       if (fotos.size >= 3) break; // 3 com foto já bastam (a IA tenta até 3)
     }
-    const ordem = opcoesN.filter(c => fotos.has(c.link));
+    let ordem = opcoesN.filter(c => fotos.has(c.link));
+    // Instagram: preferência para Linhares (Lorrana, 26/12). De manhã cedo só vale notícia daqui;
+    // se não tiver, espera a segunda chance das 10h, que aceita notícia do Estado.
+    if (!soSite && !forcar && !segundaChance && horaAgora < 10 && ordem.length) {
+      ordem = ordem.filter(c => c.area === "regiao");
+      if (!ordem.length) { console.log("[reportagem do dia] sem notícia de Linhares ainda; tenta de novo às 10h"); return { pulado: "sem notícia de Linhares ainda; tenta de novo às 10h" }; }
+    }
     if (!ordem.length) { console.log("[reportagem do dia] nenhuma notícia com foto liberada hoje; não publica sem foto"); return { pulado: "nenhuma notícia com foto liberada hoje", motivos: opcoesN.slice(0, PROCURAR_FOTO).map(c => c.titulo.slice(0, 70) + " → " + (c.semFoto || "?")) }; }
 
     // tenta até 3 notícias (a IA pode falhar ou a matéria pode estar fora do ar)
