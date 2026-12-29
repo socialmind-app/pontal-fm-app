@@ -7,6 +7,9 @@
 // =====================================================================
 (function () {
   "use strict";
+  // de madrugada (meia-noite às 6h de Brasília) o servidor descansa, para economizar as horas
+  // grátis do Render: os avisos repetidos param. Abrir o site e dar play continuam contando.
+  window.PontalDescanso = function () { return (new Date().getUTCHours() + 21) % 24 < 6; };
   var C = window.RADIO_CONFIG || {};
   var API = String(C.api || "").replace(/\/+$/, "");
   var embed = /[?&]embed=1/.test(location.search) && window.parent !== window;
@@ -72,6 +75,6 @@
 
   // "online agora": avisa a cada 2 minutos enquanto o site está aberto na tela ou tocando
   if (!embed) {
-    setInterval(function () { if (!document.hidden || tocando) enviar("ping"); }, 120000);
+    setInterval(function () { if ((!document.hidden || tocando) && !window.PontalDescanso()) enviar("ping"); }, 120000);
   }
 })();

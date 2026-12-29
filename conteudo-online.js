@@ -61,7 +61,7 @@
   function acompanhar(quandoMudar) {
     buscar(quandoMudar);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) buscar(quandoMudar); });
-    setInterval(function () { if (!document.hidden) buscar(quandoMudar); }, 5 * 60000);
+    setInterval(function () { if (!document.hidden && !(window.PontalDescanso && window.PontalDescanso())) buscar(quandoMudar); }, 5 * 60000);
   }
   window.PontalOnline = { api: API, inicial: inicial, acompanhar: acompanhar };
 })();

@@ -1397,7 +1397,7 @@
     }).then(function () { publicando = false; $("recadoBtn").disabled = false; desenharQuemPublica(); });
   });
   buscarMural();
-  setInterval(function () { if (!document.hidden && /recados|inicio|^#?\/?$/.test(location.hash || "")) buscarMural(); }, 60000);
+  setInterval(function () { if (!document.hidden && !(window.PontalDescanso && window.PontalDescanso()) && /recados|inicio|^#?\/?$/.test(location.hash || "")) buscarMural(); }, 60000);
 
   var MESES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
   function eventCard(ev) {
